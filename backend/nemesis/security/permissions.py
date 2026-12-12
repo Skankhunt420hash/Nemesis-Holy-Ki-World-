@@ -1,0 +1,67 @@
+"""Role-based permission model for human users.
+
+Simulated authority (kings, CEOs, elected leaders) is *never* mapped to these
+permissions. Agents will receive their own capability-scoped permissions in
+later phases; they can never be granted user roles.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from nemesis.domain.enums import UserRole
+
+
+class Permission(StrEnum):
+    WORLDS_READ = "worlds:read"
+    WORLDS_WRITE = "worlds:write"
+    PORTALS_READ = "portals:read"
+    PORTALS_WRITE = "portals:write"
+    AGENTS_READ = "agents:read"
+    AGENTS_WRITE = "agents:write"
+    AGENTS_LIFECYCLE = "agents:lifecycle"
+    EVENTS_READ = "events:read"
+    AUDIT_READ = "audit:read"
+    USERS_READ = "users:read"
+    USERS_WRITE = "users:write"
+    USERS_MANAGE_ROLES = "users:manage_roles"
+    SYSTEM_EMERGENCY_STOP = "system:emergency_stop"
+
+
+_VIEWER = {
+    Permission.WORLDS_READ,
+    Permission.PORTALS_READ,
+    Permission.AGENTS_READ,
+    Permission.EVENTS_READ,
+}
+_OPERATOR = _VIEWER | {
+    Permission.WORLDS_WRITE,
+    Permission.PORTALS_WRITE,
+    Permission.AGENTS_WRITE,
+    Permission.AGENTS_LIFECYCLE,
+}
+_ADMIN = _OPERATOR | {
+    Permission.AUDIT_READ,
+    Permission.USERS_READ,
+    Permission.USERS_WRITE,
+    Permission.SYSTEM_EMERGENCY_STOP,
+}
+_OWNER = _ADMIN | {Permission.USERS_MANAGE_ROLES}
+
+ROLE_PERMISSIONS: dict[UserRole, frozenset[Permission]] = {
+    UserRole.VIEWER: frozenset(_VIEWER),
+    UserRole.OPERATOR: frozenset(_OPERATOR),
+    UserRole.ADMIN: frozenset(_ADMIN),
+    UserRole.OWNER: frozenset(_OWNER),
+}
+
+
+def permissions_for(role: str) -> frozenset[Permission]:
+    try:
+        return ROLE_PERMISSIONS[UserRole(role)]
+    except ValueError:
+        return frozenset()
+
+
+def has_permission(role: str, permission: Permission) -> bool:
+    return permission in permissions_for(role)
