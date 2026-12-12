@@ -1,5 +1,5 @@
 """NEMESIS HOLY AGENT WORLD backend."""
 
-__version__ = "0.1.0"
-PHASE = "01"
-PHASE_NAME = "Foundation & Core Architecture"
+__version__ = "0.2.0"
+PHASE = "02"
+PHASE_NAME = "Genesis Engine"

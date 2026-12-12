@@ -53,6 +53,29 @@ class Settings(BaseSettings):
 
     expose_api_docs: bool = True
 
+    # --- Phase 02: Genesis Engine -------------------------------------------
+    max_agents: int = Field(default=1_000, ge=1, description="Population limit (intelligent + simulated)")
+    max_clones_per_agent: int = Field(default=20, ge=0)
+    max_clone_generation: int = Field(default=5, ge=0)
+    # Hard caps applied on top of every performance mode (including CUSTOM).
+    cycle_max_model_calls: int = Field(default=8, ge=1, le=100)
+    cycle_max_runtime_seconds: int = Field(default=900, ge=10, le=86_400)
+    cycle_max_operations: int = Field(default=6, ge=0, le=50)
+    global_max_concurrent_cycles: int = Field(default=2, ge=1, le=64)
+    scheduler_tick_seconds: float = Field(default=5.0, ge=0.1, le=3600)
+    job_lease_seconds: int = Field(default=180, ge=10, le=86_400)
+    agent_messages_per_hour: int = Field(default=10, ge=0, le=10_000)
+    agent_thread_max_messages: int = Field(default=8, ge=1, le=1_000)
+    # Default budgets (per rolling day) for new agents and for the whole system.
+    default_agent_daily_model_calls: int = Field(default=60, ge=0)
+    default_agent_daily_tokens: int = Field(default=150_000, ge=0)
+    default_agent_daily_capability_calls: int = Field(default=200, ge=0)
+    global_daily_model_calls: int = Field(default=1_000, ge=0)
+    global_daily_tokens: int = Field(default=2_000_000, ge=0)
+    provider_default_timeout_seconds: float = Field(default=120.0, gt=0, le=3600)
+    # Mock providers exist ONLY for labelled automated tests.
+    allow_mock_provider: bool = False
+
     @field_validator("secret_key")
     @classmethod
     def _secret_strength(cls, value: SecretStr) -> SecretStr:

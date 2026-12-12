@@ -6,11 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from nemesis.agents.lifecycle import ACTIVE_STATES, TransitionActor, actor_may_enter, can_transition
-from nemesis.agents.schemas import AgentCreate
 from nemesis.audit.service import audit
 from nemesis.core.errors import InvalidTransitionError, NotFoundError
 from nemesis.domain.enums import AgentLifecycleState
-from nemesis.domain.models import Agent, AgentIdentity, AgentStateTransition, World
+from nemesis.domain.models import Agent, AgentStateTransition
 from nemesis.events.service import EventSeverity, EventType, record_event
 
 
@@ -24,46 +23,6 @@ def get_agent(session: Session, agent_id: uuid.UUID) -> Agent:
 def list_agents(session: Session, *, limit: int = 100, offset: int = 0) -> list[Agent]:
     stmt = select(Agent).options(selectinload(Agent.identity)).order_by(Agent.created_at).limit(limit).offset(offset)
     return list(session.scalars(stmt))
-
-
-def create_agent(session: Session, data: AgentCreate, *, actor_user_id: uuid.UUID) -> Agent:
-    if data.home_world_id is not None and session.get(World, data.home_world_id) is None:
-        raise NotFoundError("Home world does not exist")
-    agent = Agent(
-        name=data.name.strip(),
-        species=data.species,
-        home_world_id=data.home_world_id,
-        created_by_user_id=actor_user_id,
-        lifecycle_state=AgentLifecycleState.CREATED.value,
-    )
-    agent.identity = AgentIdentity(
-        display_name=data.identity.display_name or data.name.strip(),
-        personality=data.identity.personality,
-        appearance=data.identity.appearance,
-        biography=data.identity.biography,
-    )
-    session.add(agent)
-    session.flush()
-    session.add(
-        AgentStateTransition(
-            agent_id=agent.id,
-            from_state=None,
-            to_state=AgentLifecycleState.CREATED.value,
-            reason="record created",
-            actor_type=TransitionActor.USER.value,
-            actor_user_id=actor_user_id,
-        )
-    )
-    audit(session, action="agent.create", actor_user_id=actor_user_id, target_type="agent", target_id=agent.id)
-    record_event(
-        session,
-        EventType.AGENT_CREATED,
-        agent_id=agent.id,
-        world_id=agent.home_world_id,
-        actor_user_id=actor_user_id,
-        payload={"name": agent.name, "species": agent.species},
-    )
-    return agent
 
 
 def transition_agent(

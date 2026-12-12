@@ -1,4 +1,4 @@
-# Architecture (Phase 01)
+# Architecture (Phase 02)
 
 ## Overview
 
@@ -27,7 +27,14 @@
 | `backend/nemesis/domain` | SQLAlchemy models + enums for all foundation entities |
 | `backend/nemesis/worlds` | World/dimension/portal schemas, service, router (World Builder foundation) |
 | `backend/nemesis/agents` | Lifecycle state machine, runtime interfaces (Protocols), agent record service/router |
-| `backend/nemesis/capabilities` | Capability descriptor & registry contract (Phase 03) |
+| `backend/nemesis/capabilities` | `runtime.py`: registry of 8 internal capabilities, grants, permission/budget-checked execution; `registry.py`: Phase 01 descriptor contract |
+| `backend/nemesis/genesis` | Agent creation, Digital DNA (versioned), clone engine, world/dimension assignment, life-support controls, Genesis API router |
+| `backend/nemesis/brain` | Neural Brain: provider adapters (OpenAI-compatible, Ollama, test-only mock), error classification, structured output, provider API |
+| `backend/nemesis/cognition` | Cognitive engine (bounded cycle), schemas, prompts, goals, performance modes, agent-to-agent messaging |
+| `backend/nemesis/memory` | Eternal Memory: dedupe, trust, full-text search, export, deletion |
+| `backend/nemesis/communication` | Owner ↔ agent conversations (real model replies, task proposals) |
+| `backend/nemesis/scheduler` | Persistent job queue (leases, SKIP LOCKED), worker loop, scheduler API; entry `python -m nemesis.worker` |
+| `backend/nemesis/resources` | Budgets: per-agent and global, rolling daily periods |
 | `backend/nemesis/business`, `simulation` | Module boundaries reserved for later phases (docstrings only) |
 | `backend/nemesis/api` | System, auth, admin, events routers |
 | `backend/nemesis/fixtures` | Clearly labelled development fixtures (GENESIS C-63) |
@@ -60,12 +67,34 @@ Audit logs have behaviour in Phase 01. The rest are schema foundations.
 States: `created, idle, queued, thinking, executing, waiting_for_approval, paused, failed,
 completed, archived`. Transition table in `nemesis/agents/lifecycle.py`. Actors:
 - `user` (operator via API) may only enter administrative states `idle, paused, archived`;
-- `runtime` (future scheduler) may enter work states;
+- `runtime` (the Phase 02 cognitive engine / scheduler) may enter work states;
 - `system` (safety mechanisms) may enter `paused, failed` — used by emergency stop.
 
 ## Real-time foundation
 `GET /api/v1/events?after_id=N` is a cursor-based polling feed. `nemesis.events.service.subscribe()`
 receives every event after commit; a WebSocket/SSE transport (Phase 13) will attach there.
+
+## Genesis Engine runtime (Phase 02)
+```
+ owner (UI/API) ──run cycle / start──▶ scheduler_jobs (PostgreSQL, 1 open job per agent)
+                                              │ lease (FOR UPDATE SKIP LOCKED) + heartbeat
+                                     worker process (python -m nemesis.worker)
+                                              │
+            ┌──────────── cognitive cycle (bounded: calls · ops · runtime · budgets) ───────────┐
+            │ observe (DB) → memories (FTS) → goals → capabilities → DECIDE (model, JSON schema) │
+            │ → [PLAN REVIEW] → execute registered capabilities → EVALUATE (model) → persist      │
+            └──────────────────────────────┬──────────────────────────────────────────────────────┘
+                     brain adapters ───────┴──▶ local model (llama.cpp / Ollama / OpenAI-compatible)
+```
+- Owner chat calls the model synchronously inside the request (`communication/chat.py`).
+- Model output never executes anything directly: only registered, permission-checked capabilities.
+- Events: `agent.cycle_started|completed|failed|stopped|blocked`, `agent.cloned`, `agent.migrated`,
+  `agent.conversation_reply`, `scheduler.*`, `goal.*`, `memory`-related audits. Activity per agent:
+  `GET /events?agent_id=…`.
+- Data (33 tables after `0002_genesis_engine`): adds `system_settings`, `ai_providers`, `agent_dna`,
+  `agent_goals`, `scheduler_jobs`, `cognitive_cycles`, `conversations`, `conversation_messages`,
+  `agent_messages`, `capability_requests`, `improvement_proposals`, `agent_migrations`; extends `agents`,
+  `agent_identities`, `agent_memories`, `agent_tasks`, `resource_budgets`.
 
 ## Extension points
 Marked `# EXTENSION:` in `domain/models.py`; runtime contracts in `agents/interfaces.py`

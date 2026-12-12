@@ -24,6 +24,9 @@ os.environ["NEMESIS_ENV"] = "test"
 os.environ["NEMESIS_LOG_JSON"] = "false"
 os.environ["NEMESIS_LOG_LEVEL"] = "WARNING"
 os.environ["NEMESIS_LOGIN_RATE_LIMIT_PER_MINUTE"] = "1000"
+# MOCK providers are allowed ONLY here (env=test + explicit flag). Tests using
+# them verify plumbing, never intelligence; real-model tests are separate.
+os.environ["NEMESIS_ALLOW_MOCK_PROVIDER"] = "true"
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402

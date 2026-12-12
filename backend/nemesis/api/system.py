@@ -13,7 +13,7 @@ from nemesis.security.deps import Principal, get_principal
 router = APIRouter(prefix="/system", tags=["system"])
 logger = logging.getLogger("nemesis.system")
 
-EXPECTED_REVISION = "0001_initial"
+EXPECTED_REVISION = "0002_genesis_engine"
 
 
 @router.get("/health")
@@ -54,6 +54,8 @@ def settings_view(_: Principal = Depends(get_principal)) -> dict:
         "max_worlds": s.max_worlds,
         "max_portals_per_world": s.max_portals_per_world,
         "session_ttl_minutes": s.session_ttl_minutes,
-        "agent_runtime_available": False,
+        "agent_runtime_available": True,
+        "allow_mock_provider": s.allow_mock_provider,
+        "global_max_concurrent_cycles": s.global_max_concurrent_cycles,
         "realtime_transport_available": False,
     }

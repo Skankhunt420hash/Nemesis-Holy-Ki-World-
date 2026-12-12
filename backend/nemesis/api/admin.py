@@ -15,6 +15,7 @@ from nemesis.core.database import get_db
 from nemesis.core.errors import AppError, PermissionDeniedError
 from nemesis.domain.enums import UserRole
 from nemesis.domain.models import AuditLog, User
+from nemesis.scheduler import queue
 from nemesis.security.deps import Principal, client_ip, require
 from nemesis.security.permissions import Permission
 from nemesis.security.users import change_role, create_user
@@ -101,13 +102,30 @@ def trigger_emergency_stop(
     principal: Principal = Depends(require(Permission.SYSTEM_EMERGENCY_STOP)),
     db: Session = Depends(get_db),
 ) -> dict:
+    """Stop everything: block new scheduling, cancel queued/running cycles and
+    pause every active agent. Remains in force until explicitly released."""
+    queue.update_scheduler_settings(db, {"emergency_stop": True}, actor_user_id=principal.user.id)
+    cancelled = queue.cancel_all(db, reason=f"emergency stop: {body.reason[:200]}")
     paused = emergency_stop(db, actor_user_id=principal.user.id, reason=body.reason[:500])
     audit(
         db,
         action="system.emergency_stop",
         actor_user_id=principal.user.id,
         client_ip=client_ip(request),
-        details={"paused_agents": len(paused), "reason": body.reason[:500]},
+        details={"paused_agents": len(paused), "cancelled_jobs": cancelled, "reason": body.reason[:500]},
     )
     db.commit()
-    return {"paused_agent_ids": [str(a) for a in paused]}
+    return {"paused_agent_ids": [str(a) for a in paused], "cancelled_jobs": cancelled, "emergency_stop": True}
+
+
+@router.post("/emergency-stop/release")
+def release_emergency_stop(
+    request: Request,
+    principal: Principal = Depends(require(Permission.SYSTEM_EMERGENCY_STOP)),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Allow scheduling again. Paused agents stay paused until resumed individually."""
+    queue.update_scheduler_settings(db, {"emergency_stop": False}, actor_user_id=principal.user.id)
+    audit(db, action="system.emergency_stop_released", actor_user_id=principal.user.id, client_ip=client_ip(request))
+    db.commit()
+    return {"emergency_stop": False}

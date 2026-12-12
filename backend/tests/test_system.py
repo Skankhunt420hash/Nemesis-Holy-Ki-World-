@@ -13,13 +13,13 @@ def test_ready_reports_database_and_migrations(client):
     body = resp.json()
     assert body["status"] == "ready"
     assert body["checks"]["database"]["ok"] is True
-    assert body["checks"]["migrations"]["revision"] == "0001_initial"
+    assert body["checks"]["migrations"]["revision"] == "0002_genesis_engine"
 
 
 def test_version(client):
     body = client.get("/api/v1/system/version").json()
     assert body["version"] == __version__
-    assert body["phase"] == "01"
+    assert body["phase"] == "02"
 
 
 def test_request_id_and_security_headers(client):
@@ -45,7 +45,8 @@ def test_settings_shows_safety_defaults(client, viewer):
     body = client.get("/api/v1/system/settings", headers=viewer).json()
     assert body["external_execution_enabled"] is False
     assert body["paid_services_enabled"] is False
-    assert body["agent_runtime_available"] is False
+    assert body["agent_runtime_available"] is True  # Phase 02 cognitive runtime
+    assert body["allow_mock_provider"] is True  # only because the test environment enables it
 
 
 def test_openapi_docs_available(client):

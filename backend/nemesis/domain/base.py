@@ -20,6 +20,8 @@ NAMING_CONVENTION = {
 
 # Portable JSON type: JSONB on PostgreSQL, JSON elsewhere.
 JSONType = JSON().with_variant(JSONB(), "postgresql")
+# JSON array column (same storage as JSONType, typed as list).
+JSONList = JSON().with_variant(JSONB(), "postgresql")
 # Portable auto-increment big integer (SQLite only auto-increments INTEGER).
 BigIntPK = BigInteger().with_variant(Integer(), "sqlite")
 

@@ -5,7 +5,7 @@ VENV := backend/.venv
 PY := $(VENV)/bin/python
 LOAD_ENV := set -a; [ -f .env ] && . ./.env; set +a;
 
-.PHONY: install install-backend install-frontend migrate seed backend frontend test test-backend test-frontend build
+.PHONY: install install-backend install-frontend migrate seed backend worker worker-once frontend test test-backend test-frontend build demo-orion
 
 install: install-backend install-frontend
 
@@ -24,6 +24,17 @@ seed:
 
 backend:
 	$(LOAD_ENV) cd backend && .venv/bin/uvicorn --factory nemesis.main:create_app --reload --port 8000
+
+# Autonomous Agent Scheduler worker: executes queued cognitive cycles.
+worker:
+	$(LOAD_ENV) cd backend && .venv/bin/python -m nemesis.worker
+
+worker-once:
+	$(LOAD_ENV) cd backend && .venv/bin/python -m nemesis.worker --once
+
+# Real end-to-end demo against a configured local model (see README "Local AI model").
+demo-orion:
+	$(LOAD_ENV) cd backend && .venv/bin/python scripts/demo_orion.py
 
 frontend:
 	cd frontend && npm run dev

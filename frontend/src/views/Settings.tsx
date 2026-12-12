@@ -39,7 +39,7 @@ export function Settings() {
               <Flag on={settings.data.paid_services_enabled} />
             </dd>
             <dt>Agent runtime</dt>
-            <dd>{settings.data.agent_runtime_available ? "Available" : "Not implemented (Phase 02+)"}</dd>
+            <dd>{settings.data.agent_runtime_available ? "Available" : "Not available"}</dd>
             <dt>Real-time transport</dt>
             <dd>{settings.data.realtime_transport_available ? "Available" : "Polling only"}</dd>
             <dt>World limit</dt>

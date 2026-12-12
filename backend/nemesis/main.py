@@ -18,6 +18,9 @@ from nemesis.api.admin import router as admin_router
 from nemesis.api.auth import router as auth_router
 from nemesis.api.events import router as events_router
 from nemesis.api.system import router as system_router
+from nemesis.brain.router import router as providers_router
+from nemesis.genesis.router import router as genesis_router
+from nemesis.scheduler.router import router as scheduler_router
 from nemesis.core.config import get_settings
 from nemesis.core.errors import install_error_handlers
 from nemesis.core.logging import configure_logging, request_id_var
@@ -80,7 +83,8 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
 
     api = APIRouter(prefix=API_PREFIX)
-    for router in (system_router, auth_router, worlds_router, agents_router, events_router, admin_router):
+    for router in (system_router, auth_router, worlds_router, agents_router, genesis_router, providers_router,
+                   scheduler_router, events_router, admin_router):
         api.include_router(router)
     app.include_router(api)
     return app

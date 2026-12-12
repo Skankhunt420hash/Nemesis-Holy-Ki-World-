@@ -169,3 +169,16 @@ tr:hover td { background: rgba(255, 255, 255, 0.02); }
   .content { padding: 16px; }
   .topbar { padding: 14px 16px; }
 }
+
+/* Phase 02 — Genesis Laboratory / Agent Management Center */
+tr.selected td { background: var(--emerald-dim); }
+fieldset { border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+fieldset label { flex-direction: row; align-items: center; gap: 6px; }
+legend { padding: 0 4px; font-size: 0.85em; opacity: 0.8; }
+[role="tablist"] { margin-bottom: 12px; }
+.panel h3 { margin: 14px 0 6px; font-size: 0.95rem; }
+input[type="range"] { padding: 0; }
+.event > .badge, .event > .btn { align-self: start; height: fit-content; }
+.event { flex-wrap: wrap; }
+.event > span:not(.event-type):not(.event-time) { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.event > .event-time { white-space: normal; }

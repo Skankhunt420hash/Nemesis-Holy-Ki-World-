@@ -29,8 +29,8 @@ export const MODULES: NavModule[] = [
     label: "Agents",
     glyph: "◉",
     status: "available",
-    phase: "01 → 02-04",
-    summary: "Agent records and lifecycle state. Autonomous runtime arrives in Phases 02-04.",
+    phase: "02",
+    summary: "Agent Management Center: profiles, cognitive cycles, memory, goals, conversations and life-support controls.",
   },
   {
     id: "companies",
@@ -52,9 +52,9 @@ export const MODULES: NavModule[] = [
     id: "laboratory",
     label: "Genesis Laboratory",
     glyph: "⬢",
-    status: "planned",
-    phase: "14-15",
-    summary: "Genesis Mega Laboratory with machines bound to real backend capabilities.",
+    status: "available",
+    phase: "02 → 14-15",
+    summary: "Genesis Laboratory: create agents, edit Digital DNA, configure AI providers, clone, scan and sustain agents.",
   },
   {
     id: "multiverse",

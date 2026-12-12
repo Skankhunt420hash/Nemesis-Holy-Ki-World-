@@ -18,7 +18,7 @@ const PUBLIC = {
     status: "ready",
     checks: { database: { ok: true }, migrations: { ok: true, revision: "0001_initial", expected: "0001_initial" } },
   },
-  "/api/v1/system/version": { name: "NEMESIS", version: "0.1.0", phase: "01", phase_name: "Foundation & Core Architecture" },
+  "/api/v1/system/version": { name: "NEMESIS", version: "0.2.0", phase: "02", phase_name: "Genesis Engine" },
 };
 
 describe("navigation", () => {
@@ -41,7 +41,7 @@ describe("navigation", () => {
     routeFetch(PUBLIC);
     render(<App />);
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
-    for (const label of ["Companies", "Products", "Genesis Laboratory", "NEMESIS Social", "GOD Mode"]) {
+    for (const label of ["Companies", "Products", "NEMESIS Social", "GOD Mode"]) {
       const item = within(nav).getByText(label).closest("button")!;
       expect(within(item).getByText("Planned")).toBeTruthy();
     }
@@ -63,7 +63,7 @@ describe("command center", () => {
     render(<App />);
     expect(await screen.findByText("Connected")).toBeTruthy();
     expect(await screen.findByText("Ready")).toBeTruthy();
-    expect(await screen.findByText("v0.1.0")).toBeTruthy();
+    expect(await screen.findByText("v0.2.0")).toBeTruthy();
     expect(await screen.findByText("0001_initial")).toBeTruthy();
     expect(screen.getByText("Authentication required")).toBeTruthy();
   });

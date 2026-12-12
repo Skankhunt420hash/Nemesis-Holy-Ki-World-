@@ -1,0 +1,233 @@
+{
+  "demo": "ORION C-63",
+  "generated_at": "2026-12-12T18:17:56+00:00",
+  "model": "qwen3-1.7b",
+  "all_steps_ok": true,
+  "duration_seconds": 314.8,
+  "steps": [
+    {
+      "step": "provider connection test (real model)",
+      "ok": true,
+      "at": "2026-12-12T18:12:51+00:00",
+      "model": "qwen3-1.7b",
+      "sample": "",
+      "latency_ms": 7647,
+      "error": null
+    },
+    {
+      "step": "1. create ORION C-63",
+      "ok": true,
+      "at": "2026-12-12T18:12:51+00:00",
+      "agent_id": "5e0e3537-b1bd-4e4a-9b23-0354d1c78dba",
+      "name": "ORION C-63"
+    },
+    {
+      "step": "2. assign world/dimension",
+      "ok": true,
+      "at": "2026-12-12T18:12:51+00:00",
+      "world": "GENESIS C-63",
+      "dimension_id": "c3553c86-3b72-4c3a-8963-1b42fc4a75e2"
+    },
+    {
+      "step": "3. Digital DNA set",
+      "ok": true,
+      "at": "2026-12-12T18:12:51+00:00",
+      "version": 1
+    },
+    {
+      "step": "4. AI provider assigned",
+      "ok": true,
+      "at": "2026-12-12T18:12:51+00:00",
+      "provider": "demo-local-1797098862",
+      "model": "qwen3-1.7b"
+    },
+    {
+      "step": "5. objective assigned",
+      "ok": true,
+      "at": "2026-12-12T18:12:51+00:00",
+      "goal_id": "2a643d82-83cd-402b-a036-243b4e972cd8"
+    },
+    {
+      "step": "6. cycle 1 (normal mode) executed by worker process",
+      "ok": true,
+      "at": "2026-12-12T18:14:14+00:00",
+      "worker": "{'recovered': 0, 'scheduled': 0, 'started': 1, 'running': 1}",
+      "status": "completed",
+      "error": null,
+      "wall_seconds": 82.8,
+      "model_calls": 2,
+      "tokens": 2737
+    },
+    {
+      "step": "7. plan produced (cycle 1 (normal mode))",
+      "ok": true,
+      "at": "2026-12-12T18:14:14+00:00",
+      "objective": "Research industry trends and customer needs in AI photography",
+      "steps": [
+        "Conduct web research on AI photography trends and market size",
+        "Analyze customer pain points and unmet needs in the photography industry",
+        "Identify potential services and business models for an AI photography company"
+      ],
+      "operations": [
+        [
+          "web.research",
+          false,
+          "unknown_capability"
+        ],
+        [
+          "web.research",
+          false,
+          "unknown_capability"
+        ]
+      ]
+    },
+    {
+      "step": "9. self-evaluation (cycle 1 (normal mode))",
+      "ok": true,
+      "at": "2026-12-12T18:14:14+00:00",
+      "outcome": "failure",
+      "summary": "The cycle failed due to the absence of the 'web.research' capability, which is essential for conducting the required research. The operation results indicate that this capability is not available, preventing the execution of the planned steps.",
+      "lessons": [],
+      "system_findings": [
+        "Capability 'web.research' is not available"
+      ]
+    },
+    {
+      "step": "6. cycle 2 (evolution mode) executed by worker process",
+      "ok": true,
+      "at": "2026-12-12T18:15:42+00:00",
+      "worker": "{'recovered': 0, 'scheduled': 0, 'started': 1, 'running': 1}",
+      "status": "completed",
+      "error": null,
+      "wall_seconds": 88.4,
+      "model_calls": 2,
+      "tokens": 3306
+    },
+    {
+      "step": "7. plan produced (cycle 2 (evolution mode))",
+      "ok": true,
+      "at": "2026-12-12T18:15:42+00:00",
+      "objective": "Conduct web research on AI photography trends and market size / Analyze customer pain points and unmet needs in the photography industry / Identify potential services and business models for an AI photography company",
+      "steps": [
+        "Request 'web.research' capability to gather information on AI photography trends and market size.",
+        "Use existing knowledge to analyze customer pain points and unmet needs in the photography industry."
+      ],
+      "operations": [
+        [
+          "web.research",
+          false,
+          "unknown_capability"
+        ],
+        [
+          "memory.search",
+          true,
+          null
+        ]
+      ]
+    },
+    {
+      "step": "9. self-evaluation (cycle 2 (evolution mode))",
+      "ok": true,
+      "at": "2026-12-12T18:15:42+00:00",
+      "outcome": "failure",
+      "summary": "The cycle failed to complete web research, indicating a lack of capability for this task. The agent's current setup does not support 'web.research' capability, which is essential for gathering industry trends and customer needs.",
+      "lessons": [],
+      "system_findings": [
+        "Capability 'web.research' is not available",
+        "web.research failed again"
+      ]
+    },
+    {
+      "step": "7b. missing capabilities identified & persisted",
+      "ok": true,
+      "at": "2026-12-12T18:15:42+00:00",
+      "capability_requests": [
+        "web.research"
+      ]
+    },
+    {
+      "step": "8. memories persisted",
+      "ok": true,
+      "at": "2026-12-12T18:15:42+00:00",
+      "count": 10,
+      "by_kind": {
+        "failure": 3,
+        "goal": 4,
+        "episodic": 3
+      },
+      "trust": {
+        "owner_provided": 1,
+        "agent_claim": 4,
+        "system_observed": 5
+      }
+    },
+    {
+      "step": "9b. improvement proposals",
+      "ok": true,
+      "at": "2026-12-12T18:15:42+00:00",
+      "count": 2,
+      "proposals": [
+        {
+          "type": "missing_tool",
+          "improvement": "Investigate if the NEMESIS platform provides a web research capability or if an external tool can be integrated for this purpose."
+        },
+        {
+          "type": "missing_tool",
+          "improvement": "Investigate alternative tools or services that can perform web research, such as using a dedicated AI research platform or leveraging existing industry reports. This would allow for more effective execution of the research plan."
+        }
+      ]
+    },
+    {
+      "step": "10. state survives backend restart",
+      "ok": true,
+      "at": "2026-12-12T18:15:43+00:00",
+      "before": {
+        "memories": 10,
+        "requests": 1,
+        "cycles": 2,
+        "dna_version": 1
+      },
+      "after": {
+        "memories": 10,
+        "requests": 1,
+        "cycles": 2,
+        "dna_version": 1
+      }
+    },
+    {
+      "step": "11. clone with DNA and memories",
+      "ok": true,
+      "at": "2026-12-12T18:15:44+00:00",
+      "clone_id": "14dae392-c98f-4b22-93a1-09bdafc6bf9a",
+      "inherited_memories": 5
+    },
+    {
+      "step": "12. clone has an independent identity",
+      "ok": true,
+      "at": "2026-12-12T18:15:44+00:00",
+      "generation": 1,
+      "autonomy_enabled": false
+    },
+    {
+      "step": "13a. pause cancels queued work; resume",
+      "ok": true,
+      "at": "2026-12-12T18:15:44+00:00",
+      "job_status": "cancelled"
+    },
+    {
+      "step": "13b. pause during a running cycle cancels it",
+      "ok": true,
+      "at": "2026-12-12T18:16:51+00:00",
+      "cycle_status": "cancelled",
+      "reason": "Cycle cancelled (owner pause/stop, emergency stop or lost lease)"
+    },
+    {
+      "step": "14. emergency stop cancels the running cycle and blocks new work",
+      "ok": true,
+      "at": "2026-12-12T18:17:56+00:00",
+      "cancelled_jobs": 1,
+      "cycle_status": "cancelled",
+      "new_work": "POST /agents/5e0e3537-b1bd-4e4a-9b23-0354d1c78dba/cycles -> 400: {'code': 'emergency_stop_active', 'message': 'Emergency stop is active: no execution can be scheduled', 'request_id': 'e9a026ac7cff4934be22542fa98c02b4'}"
+    }
+  ]
+}

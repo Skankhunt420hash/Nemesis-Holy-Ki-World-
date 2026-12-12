@@ -20,12 +20,28 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Float,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from nemesis.domain.base import BigIntPK, Base, CreatedAt, Timestamps, UUIDPrimaryKey
+from nemesis.core.time import utcnow
+from nemesis.domain.base import BigIntPK, Base, CreatedAt, JSONList, Timestamps, UUIDPrimaryKey
 from nemesis.domain.enums import (
     AgentLifecycleState,
+    CycleStatus,
+    GoalCategory,
+    GoalStatus,
+    JobSource,
+    JobStatus,
+    MemoryTrust,
+    MessageStatus,
+    PerformanceMode,
+    ProposalStatus,
+    ProviderKind,
+    ProviderStatus,
+    RequestStatus,
+    ScheduleStatus,
     BudgetScope,
     CapabilityStatus,
     CompanyStatus,
@@ -41,7 +57,19 @@ from nemesis.domain.enums import (
 )
 
 __all__ = [
+    "AIProvider",
     "Agent",
+    "AgentDNA",
+    "AgentGoal",
+    "AgentMessage",
+    "AgentMigration",
+    "CapabilityRequest",
+    "CognitiveCycle",
+    "Conversation",
+    "ConversationMessage",
+    "ImprovementProposal",
+    "SchedulerJob",
+    "SystemSetting",
     "AgentCapability",
     "AgentIdentity",
     "AgentMemory",
@@ -164,7 +192,11 @@ class PortalConnection(UUIDPrimaryKey, Timestamps, Base):
 
 class Agent(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "agents"
-    __table_args__ = (_enum_check("lifecycle_state", AgentLifecycleState),)
+    __table_args__ = (
+        _enum_check("lifecycle_state", AgentLifecycleState),
+        _enum_check("performance_mode", PerformanceMode),
+        _enum_check("schedule_status", ScheduleStatus),
+    )
 
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     # Species is a presentation attribute: an intelligent cow-shaped agent has
@@ -176,7 +208,33 @@ class Agent(UUIDPrimaryKey, Timestamps, Base):
     )
     home_world_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("worlds.id", ondelete="SET NULL"))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    # EXTENSION: model routing profile, performance mode, sandbox reference (Phase 2-4).
+
+    # --- Phase 02: Genesis Engine
+    name_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    dimension_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("dimensions.id", ondelete="SET NULL"), index=True
+    )
+    civilization_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("civilizations.id", ondelete="SET NULL"))
+    # Logical workspace identifier. Phase 02 grants NO filesystem or shell access.
+    workspace_ref: Mapped[str | None] = mapped_column(String(80))
+    specialization: Mapped[str] = mapped_column(String(120), nullable=False, default="generalist")
+    potential_specializations: Mapped[list[Any]] = mapped_column(JSONList, nullable=False, default=list)
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ai_providers.id", ondelete="SET NULL"))
+    model_name: Mapped[str | None] = mapped_column(String(200))
+    performance_mode: Mapped[str] = mapped_column(String(16), nullable=False, default=PerformanceMode.ECO.value)
+    custom_limits: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
+    memory_config: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
+    # Autonomous execution is disabled until the owner enables it.
+    autonomy_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    autonomy_interval_seconds: Mapped[int | None] = mapped_column(Integer)
+    schedule_status: Mapped[str] = mapped_column(String(32), nullable=False, default=ScheduleStatus.INACTIVE.value)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    parent_agent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agents.id", ondelete="SET NULL"), index=True)
+    generation: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Presentation metadata for the future 3D world (never drives agent state).
+    position: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
+    cycles_completed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cycles_failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     identity: Mapped[AgentIdentity | None] = relationship(
         back_populates="agent", uselist=False, cascade="all, delete-orphan"
@@ -193,6 +251,9 @@ class AgentIdentity(UUIDPrimaryKey, Timestamps, Base):
     personality: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
     appearance: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
     biography: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    communication_style: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    interests: Mapped[list[Any]] = mapped_column(JSONList, nullable=False, default=list)
+    motivations: Mapped[list[Any]] = mapped_column(JSONList, nullable=False, default=list)
 
     agent: Mapped[Agent] = relationship(back_populates="identity")
 
@@ -225,15 +286,30 @@ class AgentCapability(UUIDPrimaryKey, Timestamps, Base):
     granted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
-class AgentMemory(UUIDPrimaryKey, CreatedAt, Base):
+class AgentMemory(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "agent_memories"
-    __table_args__ = (_enum_check("kind", MemoryKind),)
+    __table_args__ = (
+        _enum_check("kind", MemoryKind),
+        _enum_check("trust", MemoryTrust),
+        CheckConstraint("importance >= 0 AND importance <= 1", name="importance_range"),
+        CheckConstraint("confidence >= 0 AND confidence <= 1", name="confidence_range"),
+        UniqueConstraint("agent_id", "content_hash", name="uq_agent_memories_agent_hash"),
+    )
 
     agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     source: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     meta: Mapped[dict[str, Any]] = mapped_column("metadata", nullable=False, default=dict)
+    importance: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    trust: Mapped[str] = mapped_column(String(20), nullable=False, default=MemoryTrust.AGENT_CLAIM.value)
+    # Normalised content hash for duplicate detection (per agent).
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Confidential memories are never transferred to clones or other agents.
+    confidential: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    access_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_accessed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # EXTENSION: embedding vector column (pgvector) for semantic retrieval.
 
 
@@ -249,6 +325,10 @@ class AgentTask(UUIDPrimaryKey, Timestamps, Base):
     requires_approval: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # Only real, verifiable results may be stored here.
     result: Mapped[dict[str, Any] | None] = mapped_column(nullable=True)
+    goal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_goals.id", ondelete="SET NULL"), index=True)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    proposed_by: Mapped[str] = mapped_column(String(16), nullable=False, default="owner")  # owner | agent
+    cycle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cognitive_cycles.id", ondelete="SET NULL"))
 
 
 # --------------------------------------------------------------------------- civilization
@@ -408,3 +488,245 @@ class ResourceBudget(UUIDPrimaryKey, Timestamps, Base):
     used_cost_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     # Paid services are disabled unless explicitly authorized per scope AND globally.
     paid_services_allowed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    max_model_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    used_model_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Usage counters reset when the period (seconds) has elapsed; 0 = never reset.
+    period_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=86_400)
+    period_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+# =========================================================================== Phase 02
+
+
+class SystemSetting(Base):
+    """Key/value runtime settings changed by the owner (e.g. scheduler switches)."""
+
+    __tablename__ = "system_settings"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    value: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+    updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class AIProvider(UUIDPrimaryKey, Timestamps, Base):
+    """An inference endpoint. Secrets are NEVER stored here: ``api_key_env``
+    names an environment variable that holds the key on the server."""
+
+    __tablename__ = "ai_providers"
+    __table_args__ = (_enum_check("kind", ProviderKind), _enum_check("status", ProviderStatus))
+
+    name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    base_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    api_key_env: Mapped[str | None] = mapped_column(String(120))
+    default_model: Mapped[str | None] = mapped_column(String(200))
+    is_paid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    timeout_seconds: Mapped[float] = mapped_column(Float, nullable=False, default=120.0)
+    max_retries: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    context_limit_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=8192)
+    structured_output: Mapped[str] = mapped_column(String(24), nullable=False, default="json_schema")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=ProviderStatus.UNKNOWN.value)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    last_latency_ms: Mapped[int | None] = mapped_column(Integer)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    discovered_models: Mapped[list[Any]] = mapped_column(JSONList, nullable=False, default=list)
+    total_requests: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class AgentDNA(UUIDPrimaryKey, CreatedAt, Base):
+    """Versioned digital DNA: configurable identity and behavioural preferences.
+    Not biological DNA and never a measure of intelligence."""
+
+    __tablename__ = "agent_dna"
+    __table_args__ = (UniqueConstraint("agent_id", "version", name="uq_agent_dna_agent_version"),)
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(16), nullable=False, default="1")
+    traits: Mapped[dict[str, Any]] = mapped_column(nullable=False)
+    change_note: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="genesis")  # genesis|edit|import|clone
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class AgentGoal(UUIDPrimaryKey, Timestamps, Base):
+    __tablename__ = "agent_goals"
+    __table_args__ = (
+        _enum_check("status", GoalStatus),
+        _enum_check("category", GoalCategory),
+        CheckConstraint("progress >= 0 AND progress <= 100", name="progress_range"),
+    )
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_goal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_goals.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=GoalStatus.ACTIVE.value)
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="owner")  # owner | agent | clone
+    progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    success_criteria: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    latest_plan: Mapped[dict[str, Any] | None] = mapped_column(nullable=True)
+    status_reason: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SchedulerJob(UUIDPrimaryKey, Timestamps, Base):
+    """Persistent, lease-based execution queue."""
+
+    __tablename__ = "scheduler_jobs"
+    __table_args__ = (
+        _enum_check("status", JobStatus),
+        _enum_check("source", JobSource),
+        # At most one open job per agent: duplicate-execution protection.
+        Index(
+            "uq_scheduler_jobs_one_open_per_agent",
+            "agent_id",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+            sqlite_where=text("status IN ('queued', 'running')"),
+        ),
+        Index("ix_scheduler_jobs_status_available", "status", "available_at"),
+    )
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="cognitive_cycle")
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=JobStatus.QUEUED.value)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    lease_owner: Mapped[str | None] = mapped_column(String(120))
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
+    error: Mapped[str | None] = mapped_column(String(1000))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class CognitiveCycle(UUIDPrimaryKey, Timestamps, Base):
+    """One bounded observe → plan → act → evaluate cycle with measured metrics."""
+
+    __tablename__ = "cognitive_cycles"
+    __table_args__ = (_enum_check("status", CycleStatus), _enum_check("mode", PerformanceMode))
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("scheduler_jobs.id", ondelete="SET NULL"))
+    goal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_goals.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default=CycleStatus.RUNNING.value)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False)
+    provider_name: Mapped[str | None] = mapped_column(String(80))
+    model_name: Mapped[str | None] = mapped_column(String(200))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    model_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    model_latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    operations_attempted: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    operations_succeeded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    limits: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
+    observation: Mapped[dict[str, Any] | None] = mapped_column(nullable=True)
+    decision: Mapped[dict[str, Any] | None] = mapped_column(nullable=True)
+    operations: Mapped[list[Any]] = mapped_column(JSONList, nullable=False, default=list)
+    evaluation: Mapped[dict[str, Any] | None] = mapped_column(nullable=True)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    error: Mapped[str | None] = mapped_column(String(1000))
+
+
+class Conversation(UUIDPrimaryKey, Timestamps, Base):
+    __tablename__ = "conversations"
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(200), nullable=False, default="Conversation")
+
+
+class ConversationMessage(UUIDPrimaryKey, CreatedAt, Base):
+    __tablename__ = "conversation_messages"
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)  # owner | agent | system
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="ok")  # ok | error
+    model_name: Mapped[str | None] = mapped_column(String(200))
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    structured: Mapped[dict[str, Any] | None] = mapped_column(nullable=True)
+
+
+class AgentMessage(UUIDPrimaryKey, CreatedAt, Base):
+    """Internal agent-to-agent message. Never external email or social media."""
+
+    __tablename__ = "agent_messages"
+    __table_args__ = (
+        _enum_check("status", MessageStatus),
+        CheckConstraint("sender_agent_id <> recipient_agent_id", name="distinct_agents"),
+    )
+
+    sender_agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_agent_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    thread_id: Mapped[uuid.UUID] = mapped_column(nullable=False, index=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    task_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_tasks.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=MessageStatus.QUEUED.value)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cycle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cognitive_cycles.id", ondelete="SET NULL"))
+
+
+class CapabilityRequest(UUIDPrimaryKey, Timestamps, Base):
+    __tablename__ = "capability_requests"
+    __table_args__ = (_enum_check("status", RequestStatus),)
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    goal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_goals.id", ondelete="SET NULL"))
+    cycle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cognitive_cycles.id", ondelete="SET NULL"))
+    capability_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    justification: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=RequestStatus.OPEN.value)
+
+
+class ImprovementProposal(UUIDPrimaryKey, Timestamps, Base):
+    __tablename__ = "improvement_proposals"
+    __table_args__ = (_enum_check("status", ProposalStatus),)
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    cycle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cognitive_cycles.id", ondelete="SET NULL"))
+    limitation_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    limitation: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence: Mapped[list[Any]] = mapped_column(JSONList, nullable=False, default=list)
+    proposed_improvement: Mapped[str] = mapped_column(Text, nullable=False)
+    required_capabilities: Mapped[list[Any]] = mapped_column(JSONList, nullable=False, default=list)
+    expected_benefit: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    required_resources: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    risks: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    validation_criteria: Mapped[list[Any]] = mapped_column(JSONList, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=ProposalStatus.PROPOSED.value)
+
+
+class AgentMigration(UUIDPrimaryKey, CreatedAt, Base):
+    __tablename__ = "agent_migrations"
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_world_id: Mapped[uuid.UUID | None] = mapped_column()
+    from_dimension_id: Mapped[uuid.UUID | None] = mapped_column()
+    to_world_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("worlds.id", ondelete="CASCADE"), nullable=False)
+    to_dimension_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dimensions.id", ondelete="CASCADE"), nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

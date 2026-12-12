@@ -26,6 +26,15 @@ class Permission(StrEnum):
     USERS_WRITE = "users:write"
     USERS_MANAGE_ROLES = "users:manage_roles"
     SYSTEM_EMERGENCY_STOP = "system:emergency_stop"
+    # Phase 02 — Genesis Engine
+    AGENTS_CONTROL = "agents:control"  # run cycles, start/pause/resume/stop, clone, migrate
+    AGENTS_CHAT = "agents:chat"
+    MEMORIES_READ = "memories:read"
+    MEMORIES_WRITE = "memories:write"  # create/edit/delete memories, edit DNA
+    CAPABILITIES_MANAGE = "capabilities:manage"  # grant/revoke agent capabilities
+    PROVIDERS_READ = "providers:read"
+    PROVIDERS_WRITE = "providers:write"
+    SCHEDULER_CONTROL = "scheduler:control"
 
 
 _VIEWER = {
@@ -39,12 +48,20 @@ _OPERATOR = _VIEWER | {
     Permission.PORTALS_WRITE,
     Permission.AGENTS_WRITE,
     Permission.AGENTS_LIFECYCLE,
+    Permission.AGENTS_CONTROL,
+    Permission.AGENTS_CHAT,
+    Permission.MEMORIES_READ,
+    Permission.MEMORIES_WRITE,
+    Permission.PROVIDERS_READ,
 }
 _ADMIN = _OPERATOR | {
     Permission.AUDIT_READ,
     Permission.USERS_READ,
     Permission.USERS_WRITE,
     Permission.SYSTEM_EMERGENCY_STOP,
+    Permission.CAPABILITIES_MANAGE,
+    Permission.PROVIDERS_WRITE,
+    Permission.SCHEDULER_CONTROL,
 }
 _OWNER = _ADMIN | {Permission.USERS_MANAGE_ROLES}
 

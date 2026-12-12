@@ -5,6 +5,7 @@ import { findModule } from "./navigation";
 import { useHashRoute } from "./useHashRoute";
 import { Agents } from "./views/Agents";
 import { CommandCenter } from "./views/CommandCenter";
+import { GenesisLab } from "./views/GenesisLab";
 import { RequireAuth } from "./views/Login";
 import { Multiverse } from "./views/Multiverse";
 import { Planned } from "./views/Planned";
@@ -34,6 +35,12 @@ function View({ route }: { route: string }) {
       return (
         <RequireAuth>
           <Agents />
+        </RequireAuth>
+      );
+    case "laboratory":
+      return (
+        <RequireAuth>
+          <GenesisLab />
         </RequireAuth>
       );
     case "settings":
