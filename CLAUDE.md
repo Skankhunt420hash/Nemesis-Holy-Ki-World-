@@ -17,7 +17,8 @@
 - Never commit secrets. `.env` is gitignored; update `.env.example` when adding settings.
 
 ## Layout
-- `backend/nemesis/` — FastAPI app (`core`, `security`, `audit`, `events`, `domain`, `worlds`, `agents`, `capabilities`, `business`, `simulation`, `api`, `fixtures`).
+- `backend/nemesis/` — FastAPI app (`core`, `security`, `audit`, `events`, `domain`, `worlds`, `agents`, `genesis`, `brain`, `cognition`, `memory`, `scheduler`, `capabilities` (broker, policies), `research`, `sandbox`, `artifacts`, `forge`, `acquisition`, `skills`, `integrations`, `business`, `simulation`, `api`, `fixtures`).
+- `infra/sandbox/` — sandbox image (`make sandbox-image`). Code from agents/forged tools runs only there.
 - `backend/migrations/` — Alembic. **Every model change needs a migration**; then run `alembic check`.
   If you add a revision, update `EXPECTED_REVISION` in `nemesis/api/system.py`.
 - `frontend/src/` — React + TypeScript + Vite. Module registry in `src/navigation.ts`.

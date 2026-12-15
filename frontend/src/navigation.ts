@@ -53,8 +53,8 @@ export const MODULES: NavModule[] = [
     label: "Genesis Laboratory",
     glyph: "⬢",
     status: "available",
-    phase: "02 → 14-15",
-    summary: "Genesis Laboratory: create agents, edit Digital DNA, configure AI providers, clone, scan and sustain agents.",
+    phase: "02-03 → 14-15",
+    summary: "Genesis Laboratory: create agents, edit Digital DNA, configure AI providers, clone, scan and sustain agents; Tool Forge, technology scanner, connectors, deep research, model routing, capability catalogue, artifact archive and skill library.",
   },
   {
     id: "multiverse",

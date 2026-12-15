@@ -1,8 +1,8 @@
 # NEMESIS HOLY AGENT WORLD
 
 An autonomous AI civilization and commercial innovation platform with a persistent,
-explorable multiverse as its primary interface. **Current state: Phase 02 of 22 —
-Genesis Engine.** See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)
+explorable multiverse as its primary interface. **Current state: Phase 03 of 22 —
+Universal Capability Engine.** See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)
 for exactly what works today; most of the vision in the
 [constitution](PROJECT_CONSTITUTION.md) is not built yet.
 
@@ -14,14 +14,26 @@ for exactly what works today; most of the vision in the
   llama.cpp / Ollama / any OpenAI-compatible endpoint); run bounded cognitive cycles that plan, use 8
   internal capabilities, record missing capabilities, evaluate themselves and propose improvements;
   talk to agents; clone them; move them between worlds; pause, stop and emergency-stop everything.
-- Web interface: Command Center, **Genesis Laboratory**, **Agent Management Center**, Multiverse, World Builder.
+- **Universal Capability Engine (Phase 03):** every capability call goes through one broker with autonomy
+  policies (Observer, Researcher, Developer, Entrepreneur, Scientist, Custom) and per-use owner approval for
+  restricted actions; **real public web research** with cited sources (GitHub, npm, PyPI; optional SearXNG);
+  per-agent workspaces and a **Docker sandbox** for terminal/code/tests/git; artifact storage; a **Tool Forge**
+  that tests tools in the sandbox before registering them; capability acquisition with a Technology Hunter;
+  a versioned skill library (OpenClaw `SKILL.md` import); per-task model routing and a benchmark; optional
+  adapters for OpenHands, OpenClaw, ComfyUI, SearXNG and OmniRoute (disabled by default, not live verified —
+  see [docs/integrations.md](docs/integrations.md)).
+- Web interface: Command Center, **Genesis Laboratory** (incl. Tool Fabricator, Technology Scanner, API
+  Connector, Research Reactor, Neural Architect, Invention Engine, Universal Archive, Skill Injector),
+  **Agent Management Center**, Multiverse, World Builder.
 
-What agents **cannot** do yet: browse the web, generate images, write files, run code, spend money or act
-outside the platform. They say so and record capability requests instead (see DEVELOPMENT_STATUS.md).
+What agents **cannot** do yet: generate images (no image backend verified), spend money, contact people, or act
+on external services without owner approval. Web research and the sandbox are **off by default**
+(`NEMESIS_WEB_RESEARCH_ENABLED`, `NEMESIS_SANDBOX_ENABLED`).
 
 ## Requirements
 - Python 3.12+ (tested on 3.13), Node.js 22+, PostgreSQL 16.
-- Docker is optional (Compose file provided, not yet verified).
+- Docker: optional for running the stack (Compose verified with Docker 29); **required on the backend/worker
+  host for the code sandbox** (`make sandbox-image`).
 
 ## Quick start (local)
 ```bash
@@ -82,6 +94,14 @@ NEMESIS_DEMO_USERNAME=... NEMESIS_DEMO_PASSWORD=... NEMESIS_DEMO_LLM_URL=http://
 NEMESIS_DEMO_LLM_MODEL=qwen3-1.7b NEMESIS_DEMO_LLM_STRUCTURED=json_object_schema make demo-orion
 ```
 
+Phase 03 demo (reuses the existing ORION C-63 agent; enables web research + sandbox for its own processes):
+```bash
+make sandbox-image
+NEMESIS_DEMO_USERNAME=... NEMESIS_DEMO_PASSWORD=... NEMESIS_DEMO_PROVIDER_TIMEOUT=900 make demo-orion-phase03
+```
+Model benchmark: `cd backend && PYTHONPATH=. .venv/bin/python scripts/run_benchmark.py <provider-name> [model]`
+(or Laboratory → Neural Architect).
+
 ## Tests
 ```bash
 make test            # backend pytest (uses NEMESIS_TEST_DATABASE_URL — it is wiped!) + frontend vitest + build
@@ -89,10 +109,10 @@ make test            # backend pytest (uses NEMESIS_TEST_DATABASE_URL — it is 
 Tests that use the `mock_test` provider verify plumbing only and are labelled as such. Real-model tests
 run when `NEMESIS_REAL_PROVIDER_URL` (and `_MODEL`, `_KIND`, `_STRUCTURED`) are set; otherwise they are skipped.
 
-## Docker (unverified)
+## Docker
 ```bash
 cp .env.example .env   # set NEMESIS_SECRET_KEY and POSTGRES_PASSWORD
-docker compose up --build
+docker compose up --build      # db, backend, worker, frontend (sandbox disabled inside containers)
 docker compose exec backend python -m nemesis.cli create-user --username elij --role owner
 # UI: http://localhost:8080
 ```
@@ -100,4 +120,4 @@ docker compose exec backend python -m nemesis.cli create-user --username elij --
 ## Documentation
 [Constitution](PROJECT_CONSTITUTION.md) · [Roadmap](MASTER_ROADMAP.md) ·
 [Architecture](ARCHITECTURE.md) · [Status](DEVELOPMENT_STATUS.md) ·
-[Security](SECURITY_POLICY.md) · [Changelog](CHANGELOG.md) · [ADRs](docs/adr/)
+[Security](SECURITY_POLICY.md) · [Changelog](CHANGELOG.md) · [Integrations](docs/integrations.md) · [ADRs](docs/adr/)

@@ -64,10 +64,16 @@ def create_goal(
     parent = get_goal(session, agent_id, parent_goal_id) if parent_goal_id else None
     # Owner goals are active immediately. Agent goals are proposals, except
     # sub-goals of an already active goal (task decomposition).
+    auto_policy: str | None = None
     if source == "owner" or (parent is not None and parent.status == GoalStatus.ACTIVE.value):
         status = GoalStatus.ACTIVE.value
     else:
-        status = GoalStatus.PROPOSED.value
+        # Phase 03: safe internal goals become active automatically when the
+        # agent's owner-assigned autonomy policy explicitly allows the category.
+        from nemesis.capabilities.policies import auto_activates_goal
+
+        auto_policy = auto_activates_goal(session, agent_id, category) if source == "agent" else None
+        status = GoalStatus.ACTIVE.value if auto_policy else GoalStatus.PROPOSED.value
     if session.scalar(select(AgentGoal.id).where(AgentGoal.agent_id == agent_id, AgentGoal.status.in_(OPEN),
                                                  func.lower(AgentGoal.title) == title.strip().lower())):
         raise ConflictError("An open goal with this title already exists")
@@ -81,7 +87,8 @@ def create_goal(
                     source=f"goal:{goal.id}", importance=0.7, confidence=1.0,
                     trust=MemoryTrust.OWNER_PROVIDED if source == "owner" else MemoryTrust.SYSTEM_OBSERVED)
     audit(session, action="goal.create", actor_user_id=actor_user_id, actor_type="user" if actor_user_id else "agent",
-          target_type="agent_goal", target_id=goal.id, details={"agent_id": str(agent_id), "source": source, "status": status})
+          target_type="agent_goal", target_id=goal.id, details={"agent_id": str(agent_id), "source": source, "status": status,
+                   "auto_activated_by_policy": auto_policy})
     record_event(session, "agent.goal_created", agent_id=agent_id, actor_user_id=actor_user_id,
                  payload={"goal_id": str(goal.id), "title": goal.title, "status": status, "source": source})
     return goal

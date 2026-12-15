@@ -27,3 +27,7 @@ dist/
 *.log
 *.sqlite
 *.db
+
+# Phase 03 runtime data (workspaces, artifacts)
+var/
+backend/var/

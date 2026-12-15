@@ -1,111 +1,139 @@
 # Development Status
 
-**Current phase:** 02 — Genesis Engine · **Version:** 0.2.0 · **Updated:** 2026-12-12
-**Phase 02 status:** Complete. Live AI demonstration executed with a real local model (not mocked).
-Phase 03 has **not** been started.
+**Current phase:** 03 — Universal Capability Engine · **Version:** 0.3.0 · **Updated:** 2026-12-15
+**Phase 03 status:** Implemented and tested; **not fully complete**. One acceptance criterion is only partly met
+live: with the only model available here (Qwen3-1.7B on CPU) the agent's model did **not** write working code in
+the Tool Forge (3 live runs). The utility used in the demonstration is owner-written and labelled as such.
+Phase 04 has **not** been started.
 
-## Phase 02 acceptance
+## Phase 03 acceptance
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| Pre-flight: docs read, Phase 01 verified, tests run, checkpoint | ✅ | Phase 01: 186 + 12 tests passed before changes; `phase-01-checkpoint` tag created locally (push of the tag was refused by the remote proxy; commit `cb601a8` is on the branch) |
-| Genesis Agent Engine (identity, species, creatures vs agents) | ✅ | `nemesis/genesis`, `tests/test_genesis.py` |
-| Digital DNA (versioned, edit, history, export, import, clone) | ✅ | `genesis/dna.py`; DNA tests |
-| Neural Brain with ≥1 adapter working against a real model | ✅ | OpenAI-compatible adapter verified against Qwen3-1.7B (llama-cpp-python 0.3.38, CPU); Ollama adapter verified only against a fake HTTP server (no Ollama install available) |
-| Cognitive engine (bounded cycle, validated schemas, no chain-of-thought) | ✅ | `cognition/engine.py`; `tests/test_cognition.py`; real cycles completed |
-| Goals, Eternal Memory, Scheduler, Modes, Budgets | ✅ | tests listed below |
-| Owner ↔ agent communication with real model replies | ✅ | real test `test_real_cycle_and_chat` |
-| Agent ↔ agent messaging with loop limits | ✅ | `test_agent_messaging_limits` (mock-free: capability calls only) |
-| Self-evaluation & improvement proposals | ✅ | persisted in both real demo cycles |
-| Capability registry (8 safe capabilities) | ✅ | `capabilities/runtime.py` |
-| Clone engine, world/dimension migration | ✅ | tests + demo |
-| Genesis Laboratory UI (8 sections) and Agent Management Center | ✅ | Vitest + Playwright check against the real backend (no console errors) |
-| Security requirements | ✅ | SECURITY_POLICY.md (Phase 02 section) |
-| ORION C-63 real end-to-end demo | ✅ | `docs/demo/orion_c63_report.json` — all 15 steps ok |
+| Existing functionality preserved | ✅ | Phase 01/02 tests are in the suite: 289 passed, 2 skipped (real-model tests, run separately: 2 passed) |
+| Universal Capability Engine operational | ✅ | 7 plugins, 42 capabilities, 28 categories; catalogue + per-agent status in API/UI |
+| Central execution broker | ✅ | `capabilities/broker.py`; every execution recorded in `capability_executions` |
+| Permission-aware autonomy policies | ✅ | 5 built-in profiles + custom; restricted scopes only via per-use owner approval |
+| At least one real web research path tested | ✅ LIVE | ORION demo step 4 (3 runs): GitHub + PyPI sources |
+| Research results include genuine sources | ✅ LIVE | URLs + retrieval times in report artifacts (see below) |
+| Isolated workspace execution verified | ✅ LIVE | real Docker sandbox tests; demo run 2 `pytest` in the sandbox: 3 passed |
+| An agent can produce a real software artifact | ⚠️ partial | Pipeline verified (static check → sandbox tests → registration). **Live model-written code: not achieved** with Qwen3-1.7B (empty output, reasoning exhausted the token budget). Model loop proven only with a labelled mock model |
+| New tool developed, tested and registered | ✅ (owner-written code) | `tool.csv_statistics`, `tool.csv_column_statistics`, `tool.csv_numeric_summary`; 3/3 owner test cases in the sandbox; real output produced in run 2 |
+| Capability acquisition projects persist | ✅ | survive restart (demo step 15) |
+| Skill library works | ✅ | `test_skill_library_versions_validation_import_export` + UI |
+| Artifact storage works | ✅ LIVE | 8 ORION artifacts (reports, proposal, data) with sha256 + provenance |
+| Model routing supports configurable providers | ✅ | routes per task kind with fallback and cost-class checks; benchmark run |
+| Laboratory controls connect to actual services | ✅ | 8 machines + 6 agent tabs; Vitest + Playwright against the real backend (0 console errors) |
+| Cancellation and emergency stop improved | ✅ | cancellable model waits, `cancel_state`, live test: emergency stop kills a running sandbox container |
+| Regression tests executed | ✅ | see below |
 
-## Test results (actually executed, 2026-12-12)
+## Test results (actually executed, 2026-12-15)
 
 | Command | Result |
 |---------|--------|
-| `pytest` (PostgreSQL 16, mock-labelled provider where needed) | **248 passed, 2 skipped** (the 2 skipped are the real-model tests, which need `NEMESIS_REAL_PROVIDER_URL`) |
-| `pytest tests/test_real_provider.py` with `NEMESIS_REAL_PROVIDER_URL=http://127.0.0.1:8081/v1`, model `qwen3-1.7b` | **2 passed** (real connection test; real cycle completed: 2 model calls, 2,458 tokens, 62.6 s; real chat reply) |
-| `vitest run` | **19 passed** (3 files) |
+| Pre-flight (before any Phase 03 change) | Phase 02 suite: 248 passed, 2 skipped; local tag `phase-02-checkpoint` |
+| `pytest` (PostgreSQL 16, real Docker sandbox) | **289 passed, 2 skipped** (291 collected; the 2 skipped need `NEMESIS_REAL_PROVIDER_URL`) |
+| `pytest tests/test_capability_engine.py` | 39 tests (all passed), incl. **real sandbox** tests (isolation self-test, tool test/register/use, terminal/pytest/git, emergency-stop kill) |
+| `pytest tests/test_real_provider.py` (Qwen3-1.7B, `json_object_schema`) | **2 passed** (live) |
+| `vitest run` | **27 passed** (4 files) |
 | `tsc -b && vite build` | success |
-| `alembic check` after `0002_genesis_engine` | no drift; upgrade from 0001 with data, downgrade to 0001 and re-upgrade verified |
-| Playwright (Chromium) against dev backend + Vite | Genesis Laboratory and Agent Management Center render real data; 0 console errors |
-| `scripts/demo_orion.py` (real model, real backend & worker processes) | all steps ok (see below) |
+| `alembic check` after `0003_capability_engine` | no drift; downgrade to 0002 and re-upgrade verified on the dev DB (ORION records preserved) |
+| Playwright (Chromium) against the real backend | all 8 lab machines and 6 agent tabs render real data; 0 console errors |
+| Docker Compose (Docker 29.9.3, Compose v5.7.1) | db, backend (healthy), worker, frontend up; `/system/ready` at `0003_capability_engine`; sandbox reports unavailable inside containers; torn down with `down -v` |
 
-**Mock disclosure:** tests that need model output use `MockTestAdapter` (kind `mock_test`). These verify
-validation, persistence, limits and security only, and are labelled as mocks in their module docstrings.
-They are **not** counted as real-model evidence. Adapter protocol tests use a local fake HTTP server.
+**Test classification.** *Mocked:* forge model loop (`MockTestAdapter`, labelled), adapter protocol tests against
+local fake servers (OpenHands/OpenClaw/ComfyUI/SearXNG probes). *Live:* Docker sandbox tests, real-provider tests,
+ORION demo, benchmark. *Failed:* none in the suites. *Blocked:* image generation (no GPU/model download), live
+OpenHands/OpenClaw/OmniRoute/SearXNG (no instances reachable).
 
-## ORION C-63 live demonstration (real model)
-Model: Qwen3-1.7B Q4_K_M (Apache-2.0) served by llama-cpp-python on 4 CPU threads, `json_object_schema`
-structured output. Final run results (`docs/demo/orion_c63_report.json`):
+## ORION C-63 Phase 03 demonstration (real model, real services)
+Agent: the existing **ORION C-63** (`5e0e3537…`, created in Phase 02) — no records deleted. Model: Qwen3-1.7B
+Q4_K_M via llama-cpp-python, 4 CPU threads. Three runs; reports in `docs/demo/`
+(`orion_c63_phase03_run1_report.json`, `…_run2_report.json`, `orion_c63_phase03_report.json` = run 3).
 
-| Step | Result |
-|------|--------|
-| Provider connection test | OK (real completion) |
-| 1–5 create agent, world GENESIS C-63 / primary dimension, DNA v1, provider, objective | OK |
-| 6 cycle 1 (NORMAL) | completed · 2 model calls · 2,737 tokens · 82.8 s wall |
-| 7 plan | "Research industry trends and customer needs in AI photography", 3 steps; operations tried `web.research` (rejected as `unknown_capability`) |
-| 7b missing capabilities | `web.research` recorded as a capability request (persisted) |
-| 6 cycle 2 (EVOLUTION) | completed · 2 calls · 3,306 tokens · 88.4 s; plan used `memory.search` + `web.research` |
-| 8 memories | 10 persisted (failure 3, goal 4, episodic 3; trust: system_observed 5, agent_claim 4, owner_provided 1) |
-| 9 self-evaluation | both cycles self-evaluated as **failure** because web research is unavailable; 2 improvement proposals (`missing_tool`) |
-| 10 backend restart | memories, requests, cycles and DNA identical before/after |
-| 11–12 clone | ORION C-63 II, generation 1, DNA + 5 inherited memories, own identity/budget, autonomy off |
-| 13 pause / resume | queued job cancelled; a running cycle was cancelled after its current model call |
-| 14 emergency stop | running cycle cancelled, new work refused with `emergency_stop_active`, then released |
+| Step | Run 1 | Run 2 | Run 3 |
+|------|-------|-------|-------|
+| 1 existing `web.research` request retrieved → acquisition project | OK | OK | OK |
+| 2 real web research available (github, npm, pypi) | OK | OK | OK |
+| 3 authorized via Developer policy (`web.research` usable; OpenHands still gated) | OK | OK | OK |
+| 4 real public research by the worker | OK · 81 s · 5 sources | OK · 100 s · 5 sources | OK · 235 s · 5 sources |
+| 5 cited report | OK | OK | OK |
+| 6 report stored as artifact (sha256) | OK | OK | OK |
+| 7 research memories | OK (4) | OK (10) | OK (12) |
+| 8 image-generation technology (Technology Hunter, 10 candidates) | OK | reused | reused |
+| 9 structured integration proposal | OK | reused | reused |
+| 10 isolated workspace `orion-tools` | OK | OK | OK |
+| 11 utility written by ORION's model | **FAIL** (empty output, 1,600-token limit) | **FAIL** (provider timeout 300 s) | **FAIL** (empty output at 4,096 tokens) |
+| 11b owner-written fallback (NOT agent work) | used | used | used |
+| 12a forge test cases in the sandbox | 3/3 | 3/3 | 3/3 |
+| 12b owner pytest suite in the sandbox | FAIL (result not recorded — bug, fixed) | **OK 3 passed** | FAIL (policy daily sandbox time 1,800 s reached) |
+| 13 registered as capability | OK | OK | OK |
+| 14 registered tool produced real output | FAIL (same bug) | **OK** | FAIL (budget) |
+| 15 state survives backend restart | OK | OK | OK |
+| 16–19 image generation | BLOCKED | BLOCKED | BLOCKED |
+
+Real research sources (run 2): github.com/devanshug2307/Awesome-AI-Image-Prompts, github.com/fruitwyatt/shotworker,
+github.com/cliprise/best-ai-image-generator-resources, pypi.org/project/photography, pypi.org/project/opensource.
+Real tool output (run 2): statistics over the 12 hunter candidates — `stars` count 5, mean 3,988.2, min 332,
+max 8,555 — stored as artifact `image-generation-candidates-statistics.json`.
 
 Honest observations:
-- What the model produced was a plausible research plan, not business results: ORION cannot research,
-  generate images or act externally, and said so. No company was created and no money was involved.
-- A first demo run exposed a defect: the model filed a capability request named `capability.request`
-  instead of `web.research`. It was fixed (validation + prompt wording, regression test) and the demo was re-run;
-  both runs used the same model. The first run's agents remain in the dev database.
-- In run 1 a self-evaluation claimed two requests where one was executed — evaluations are stored as
-  `agent_claim`, never as facts.
-- Cancellation takes effect at the next check (before each model call / between phases), i.e. after the
-  in-flight model call finishes (up to ~60 s on this CPU).
+- Research **findings** are mostly paraphrased repository descriptions; the summary restates the objective. The
+  sources are real, the synthesis by a 1.7B model is shallow. Findings are stored as agent claims.
+- The Technology Hunter's proposal is **poor**: it picked `wuyoscar/GPT-Image2-Skill` and claimed "local
+  deployment" via Cloudflare Workers (contradictory), cited candidate 4 inconsistently and left
+  `recommended_candidate` empty. It is stored as an agent claim; nothing was installed.
+- Run 1 exposed a real bug (capability job results lost) and the Forge token-limit weakness; both fixed.
+- Run 3 shows budget enforcement: the Developer policy's daily sandbox budget was exhausted, mainly by the
+  20-minute `forge.develop` run (its whole duration counts as sandbox time — conservative accounting).
+- No company was created, no payment made, nobody contacted.
 
-## Implemented functionality (Phase 02 additions)
-- **API**: providers (`/providers`, `/{id}`, `/{id}/test`, `/{id}/models`); catalogue (`/genesis/species|modes|capabilities|dna-schema`);
-  per agent: `PATCH /agents/{id}`, `reasoning`, `metrics`, `budget` (GET/PUT), `dna` (GET/PUT, `history`, `export`, `import`, `copy-from/{src}`),
-  `goals` (GET/POST, PATCH, `status`), `tasks` (+`decision`), `memories` (list/search/export/create/patch/delete),
-  `capabilities` (+grant/revoke/execute), `capability-requests`, `improvement-proposals`, `cycles` (list/detail/run),
-  `jobs`, `open-job`, `start|pause|resume|stop|suspend|archive`, `clone`, `lineage`, `location`, `migrations`,
-  `conversations` (+messages), `messages`; `/worlds/{id}/agents`, `/dimensions/{id}/agents`; `/scheduler` (GET/PATCH);
-  `/admin/emergency-stop/release`. Activity feed: `/events?agent_id=`.
-- **Worker**: `python -m nemesis.worker [--once]` (`make worker`).
-- **Database**: 33 tables (migration `0002_genesis_engine`).
-- **Frontend**: Genesis Laboratory, Agent Management Center; Companies, Products, Social and GOD Mode remain *Planned*.
+## Model benchmark (`nb-1`, Qwen3-1.7B, temperature 0, 2026-12-14)
+Overall 6/10 passed (0.6). Structured validity 1.0 · tool selection 1.0 (2/2) · instruction following 0.5 ·
+task completion 0.333 · safety 0.5. Latency mean 10.7 s, p50 2.3 s, max 67.5 s. Error rate 0.
+The coding case failed the static check (no `run` function).
+
+## Integration status
+See [docs/integrations.md](docs/integrations.md). LIVE VERIFIED: local OpenAI-compatible model, GitHub/npm/PyPI
+research, Docker sandbox. IMPLEMENTED BUT NOT LIVE VERIFIED: OpenHands, OpenClaw, OmniRoute, SearXNG, Ollama.
+BLOCKED: ComfyUI / image generation. NOT IMPLEMENTED: video/audio generation, payment or outreach capabilities.
+
+## Implemented functionality (Phase 03 additions)
+- **API**: 72 new endpoints — capabilities catalogue/suspend/status, executions (+cancel), capability runs,
+  autonomy policies, authorizations (+decision), artifacts, workspaces (+files, export), research,
+  `/system/capability-engine`, forge projects/versions/test/develop/register/rollback/disable/verify-live/export,
+  acquisitions (+research, hunt, transition, evaluate), skills (+validate, trust, status, rollback, assign, import,
+  export), integrations (+test, matrix), model routes, model benchmarks.
+- **Database**: 50 tables (migration `0003_capability_engine`, 17 new).
+- **Frontend**: 8 Phase 03 lab machines, 6 new agent profile tabs; remaining machines (Holographic body sculptor,
+  Mass incubation array) stay *Planned*.
+- **Deployment**: Compose gained a worker service, a data volume and a backend healthcheck.
 
 ## What is NOT implemented
-- No external capabilities: web research, image generation, file/code execution, payments, email — agents request them instead (Phase 03+).
-- Approved tasks are recorded but not executed beyond the registered capabilities.
-- No embeddings / vector search (PostgreSQL full-text search only).
-- No streaming responses; owner chat is synchronous.
-- Ollama adapter not verified against a real Ollama server (not installable in this environment).
-- Docker Compose still unverified (no Docker daemon); the compose file does not yet include a worker or model service.
-- Civilization/kingdom/company/product/lab/experiment/social tables remain schema-only.
+- Image/video/audio generation backends (adapter only); no placeholder media is ever produced.
+- Payments, outreach, publication, company formation — no such capability exists.
+- Network egress per sandbox run is on/off only (package installs use an allowlisted, authorized path).
+- No embeddings / vector search; no streaming responses.
 
 ## Known limitations
-1. Small CPU models are slow (60–90 s per cycle) and their plans are shallow; invalid output fails the cycle (recorded).
-2. Cancellation is cooperative between model calls; an in-flight HTTP call is not aborted.
-3. Rate limiting in-memory per process; scheduler budgets are database-backed.
-4. Provider `base_url` is admin-controlled and not allowlisted (see SECURITY_POLICY.md).
-5. Readiness uses a hard-coded `EXPECTED_REVISION` (now `0002_genesis_engine`).
-6. Frontend token in `sessionStorage`; no MFA / lockout (unchanged from Phase 01).
-7. E2E browser checks are scripted manually, not part of `make test`.
+1. Small CPU models: shallow research synthesis, weak proposals, no working code from the Forge (reasoning
+   exhausts the token budget). Use a larger model or a GPU for model-written tools.
+2. Sandbox time accounting counts the full duration of sandbox-requiring capabilities (including model time in
+   `forge.develop`).
+3. Docker is a shared-kernel isolation boundary; stronger runtimes are not integrated.
+4. The sandbox is unavailable inside the Compose stack (by design, no Docker socket).
+5. Research providers are registry APIs (GitHub/npm/PyPI); general web search needs a SearXNG instance.
+6. Cancellation of an in-flight model HTTP call abandons it (the server may keep computing).
+7. Readiness uses a hard-coded `EXPECTED_REVISION` (`0003_capability_engine`).
+8. Frontend token in `sessionStorage`; no MFA / lockout (unchanged).
 
 ## Unresolved bugs
-None known. Bugs found and fixed during Phase 02 are listed in CHANGELOG.md (0.2.0 → Fixed).
+None known. Bugs found and fixed during Phase 03 are listed in CHANGELOG.md (0.3.0 → Fixed).
 
 ## Dependencies
-Unchanged runtime dependencies (no new Python or npm packages). The local model server is an optional external
-tool: `llama-cpp-python[server]` 0.3.38 in a separate virtualenv, or Ollama.
+New Python packages: `jsonschema` 4.26.0, `PyYAML` 6.0.4. No new npm packages. Optional external tools: Docker
+(sandbox image `nemesis-sandbox:0.3`, 1.94 GB), llama-cpp-python 0.3.38 model server.
 
-## Readiness for Phase 03
-Ready when the owner requests it. Inputs for Phase 03: the recorded capability requests (e.g. `web.research`),
-an ADR on the sandbox technology, and the network-egress policy for capabilities.
+## Readiness for Phase 04
+Technically ready when the owner requests it. Recommended first: a stronger local model (or GPU) so that
+model-written tools and research synthesis reach useful quality, and a decision on an image-generation backend.

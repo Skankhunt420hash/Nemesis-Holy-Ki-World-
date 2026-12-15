@@ -6,12 +6,11 @@ import { ActionError, AgentControls, AgentPicker, formatAge, KeyValues, StateBad
 import { Badge, Empty, ErrorNote, Panel } from "../components/ui";
 import { useAsync } from "../useAsync";
 import { Evolution, Memories } from "./Agents";
+import { CapabilityLab } from "./CapabilityLab";
 
 /** Lab machines that exist in the roadmap but have no backend capability yet. */
 const PLANNED_MACHINES = [
   ["Holographic body sculptor", "Phase 13-15 (3D world)"],
-  ["Capability forge", "Phase 03+ (new real capabilities)"],
-  ["Knowledge injector (web research)", "Phase 03+"],
   ["Mass incubation array", "Phase 21"],
 ];
 
@@ -55,6 +54,7 @@ export function GenesisLab() {
           <Empty>Select an agent above to use the DNA Editor, Clone Chamber, scanners, Evolution Monitor and Life Support.</Empty>
         </Panel>
       )}
+      <div className="span-2"><CapabilityLab /></div>
       <Panel title="Other lab machines" className="span-2">
         <ul className="truth-list">
           {PLANNED_MACHINES.map(([name, phase]) => (

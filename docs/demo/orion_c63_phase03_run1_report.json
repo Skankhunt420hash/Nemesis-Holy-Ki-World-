@@ -1,0 +1,392 @@
+{
+  "demo": "ORION C-63 \u2014 Phase 03 Universal Capability Engine",
+  "generated_at": "2026-12-14T23:36:15+00:00",
+  "all_attempted_steps_ok": false,
+  "blocked_steps": [
+    "16. configure the multimedia adapter",
+    "17. submit a real image-generation task",
+    "18. retrieve the generated image",
+    "19. register the image as an artifact"
+  ],
+  "duration_seconds": 649.0,
+  "steps": [
+    {
+      "step": "0. reuse existing ORION C-63 (no records deleted)",
+      "ok": true,
+      "at": "2026-12-14T23:25:28+00:00",
+      "agent_id": "5e0e3537-b1bd-4e4a-9b23-0354d1c78dba",
+      "created_at": "2026-12-12T18:12:51.077572Z",
+      "model": "qwen3-1.7b",
+      "cycles_completed": 2
+    },
+    {
+      "step": "1. retrieve existing web.research capability request",
+      "ok": true,
+      "at": "2026-12-14T23:25:28+00:00",
+      "request_id": "204dfdc9-29ad-4a12-9f5a-a32ee19d2257",
+      "status": "open",
+      "justification": "Needed for: Research industry trends and customer needs in AI photography",
+      "acquisition_project": "64dc249e-fdff-4d20-ab48-82b2b111fc97",
+      "acquisition_status": "missing"
+    },
+    {
+      "step": "2. real web research capability available",
+      "ok": true,
+      "at": "2026-12-14T23:25:29+00:00",
+      "availability": "active",
+      "providers": [
+        "github",
+        "npm",
+        "pypi"
+      ],
+      "sandbox": true,
+      "sandbox_image": "nemesis-sandbox:0.3"
+    },
+    {
+      "step": "3. capability authorized via the developer autonomy policy",
+      "ok": true,
+      "at": "2026-12-14T23:25:29+00:00",
+      "policy": "builtin-developer",
+      "web_research": "usable",
+      "sandbox_code": "usable",
+      "restricted_still_gated": "unavailable"
+    },
+    {
+      "step": "4. real public research executed by the worker",
+      "ok": true,
+      "at": "2026-12-14T23:26:51+00:00",
+      "job_status": "completed",
+      "research_status": "completed",
+      "error": null,
+      "wall_seconds": 81.4,
+      "sources": 5,
+      "stats": {
+        "elapsed_s": 78.7,
+        "model_calls": 2,
+        "input_tokens": 1622,
+        "output_tokens": 272,
+        "model_latency_ms": 50899
+      },
+      "steps": [
+        [
+          1,
+          "objectives_and_queries",
+          true
+        ],
+        [
+          3,
+          "search",
+          false
+        ],
+        [
+          4,
+          "select_sources",
+          false
+        ],
+        [
+          5,
+          "read_sources",
+          false
+        ],
+        [
+          6,
+          "compare_findings",
+          true
+        ],
+        [
+          7,
+          "identify_conflicts",
+          true
+        ],
+        [
+          8,
+          "report",
+          false
+        ],
+        [
+          9,
+          "store_artifacts",
+          false
+        ],
+        [
+          10,
+          "save_memories",
+          false
+        ]
+      ]
+    },
+    {
+      "step": "5. cited research report",
+      "ok": true,
+      "at": "2026-12-14T23:26:51+00:00",
+      "summary": "The objective is to research AI photography services (AI headshots, product photography, photo editing) and the open-source image-generation technologies that could power such a studio.",
+      "findings": [
+        {
+          "statement": "Analyze AI headshots using generative models like DALL-E or Midjourney",
+          "sources": [
+            1
+          ]
+        },
+        {
+          "statement": "Evaluate open-source photo editing tools for AI-generated images",
+          "sources": [
+            3
+          ]
+        },
+        {
+          "statement": "Explore how to integrate image generation with a photography workflow",
+          "sources": [
+            4
+          ]
+        }
+      ],
+      "conflicts": 0,
+      "source_urls": [
+        "https://github.com/KDE/digikam",
+        "https://github.com/umermustafa-devv/AI-Product-Photography-and-Video-Generation-with-n8n-OpenAI",
+        "https://github.com/truthofmatthew/ronevis",
+        "https://pypi.org/project/photography/",
+        "https://www.npmjs.com/package/@capacitor/camera"
+      ]
+    },
+    {
+      "step": "6. report stored as artifact",
+      "ok": true,
+      "at": "2026-12-14T23:26:51+00:00",
+      "artifact_id": "01076713-8fb3-4095-a3f4-02e90795ad3c",
+      "name": "research-510f240a.md",
+      "bytes": 6656,
+      "sha256": "17e5624f8a72957381c4b5d962d29aa8a8a894052f20a1bb2dcc8585bd85062f"
+    },
+    {
+      "step": "7. research memories saved",
+      "ok": true,
+      "at": "2026-12-14T23:26:51+00:00",
+      "research_memories": 4,
+      "total_memories": 14,
+      "sample": [
+        "Research finding (cited): Explore how to integrate image generation with a photography workflow",
+        "Research finding (cited): Evaluate open-source photo editing tools for AI-generated images",
+        "Research finding (cited): Analyze AI headshots using generative models like DALL-E or Midjourney"
+      ]
+    },
+    {
+      "step": "8. image-generation technology identified (Technology Hunter)",
+      "ok": true,
+      "at": "2026-12-14T23:27:36+00:00",
+      "job_status": "completed",
+      "job_result": null,
+      "status": "proposal_ready",
+      "selected": null,
+      "candidates": [
+        "github:adrianhajdin/project_ai_mern_image_generation",
+        "github:MeiGen-AI/InfiniteTalk",
+        "github:Tencent-Hunyuan/Hunyuan3D-1",
+        "github:wuyoscar/GPT-Image2-Skill",
+        "github:saurav-z/free-image-generation-api",
+        "npm:@imgly/plugin-ai-image-generation-web",
+        "npm:nuxt-og-image",
+        "npm:@framers/agentos-ext-image-generation",
+        "npm:@uppy/image-generator",
+        "npm:img-fx"
+      ],
+      "wall_seconds": 45.2
+    },
+    {
+      "step": "9. structured integration proposal",
+      "ok": true,
+      "at": "2026-12-14T23:27:36+00:00",
+      "model_directed": true,
+      "proposal": {
+        "risks": [],
+        "effort": "unknown",
+        "rationale": "The user needs a local image generation solution for an AI photography studio. The best fit is the 'wuyoscar/GPT-Image2-Skill' GitHub repository, which provides a free API using Cloudflare Workers. This allows for local deployment without relying on external services.",
+        "license_notes": "",
+        "integration_approach": "Deploy the 'wuyoscar/GPT-Image2-Skill' project as a local server using Cloudflare Workers. Integrate it with the user's existing infrastructure to generate images based on prompts.",
+        "recommended_candidate": null,
+        "requires_paid_service": false,
+        "evidence_candidate_ids": [
+          4
+        ],
+        "dropped_invalid_citations": []
+      },
+      "artifact_id": "79877478-a0c8-478d-a4f4-481342ce5ff0"
+    },
+    {
+      "step": "10. isolated development workspace",
+      "ok": true,
+      "at": "2026-12-14T23:27:36+00:00",
+      "workspace": "orion-tools",
+      "quota": 209715200
+    },
+    {
+      "step": "11. utility developed by ORION's model in the Tool Forge",
+      "ok": false,
+      "at": "2026-12-14T23:36:05+00:00",
+      "job_status": "completed",
+      "job_result": null,
+      "wall_seconds": 509.0,
+      "versions": [
+        {
+          "v": 1,
+          "method": "model",
+          "by": "demo-local-1797098862/qwen3-1.7b",
+          "status": "rejected",
+          "tests": "None/None",
+          "static_issues": [
+            "module must define a top-level function 'run(...)'"
+          ]
+        },
+        {
+          "v": 2,
+          "method": "model_repair",
+          "by": "demo-local-1797098862/qwen3-1.7b",
+          "status": "rejected",
+          "tests": "None/None",
+          "static_issues": [
+            "module must define a top-level function 'run(...)'"
+          ]
+        },
+        {
+          "v": 3,
+          "method": "model_repair",
+          "by": "demo-local-1797098862/qwen3-1.7b",
+          "status": "rejected",
+          "tests": "None/None",
+          "static_issues": [
+            "module must define a top-level function 'run(...)'"
+          ]
+        }
+      ]
+    },
+    {
+      "step": "11b. owner-written fallback version (NOT agent work)",
+      "ok": true,
+      "at": "2026-12-14T23:36:05+00:00",
+      "version": 4
+    },
+    {
+      "step": "12a. forge test cases executed in the sandbox",
+      "ok": true,
+      "at": "2026-12-14T23:36:05+00:00",
+      "version": 4,
+      "method": "owner",
+      "report": {
+        "passed": 3,
+        "total": 3
+      },
+      "cases": [
+        [
+          "two numeric rows",
+          true
+        ],
+        [
+          "text column omitted",
+          true
+        ],
+        [
+          "two numeric columns",
+          true
+        ]
+      ]
+    },
+    {
+      "step": "12b. pytest suite executed in the isolated sandbox",
+      "ok": false,
+      "at": "2026-12-14T23:36:08+00:00",
+      "job_status": "completed",
+      "summary": null,
+      "exit_code": null,
+      "error": null,
+      "stdout_tail": ""
+    },
+    {
+      "step": "13. validated utility registered as a capability",
+      "ok": true,
+      "at": "2026-12-14T23:36:09+00:00",
+      "capability": "tool.csv_statistics",
+      "source": "forge",
+      "trust": "forged_sandbox_validated",
+      "provenance": {
+        "tests": {
+          "total": 3,
+          "author": "owner",
+          "passed": 3
+        },
+        "origin": "tool_forge",
+        "sha256": "42f3776fa7b0fb4758fe701c4396ff50ee9629e538fbd1dac3dcc0eefb28b90b",
+        "version": 4,
+        "project_id": "696ed57f-9eca-4370-8f52-04f11b4c4532",
+        "generated_by": "user:<owner>",
+        "generation_method": "owner"
+      }
+    },
+    {
+      "step": "14. registered utility produced a real output",
+      "ok": false,
+      "at": "2026-12-14T23:36:12+00:00",
+      "job_status": "completed",
+      "input_rows": 12,
+      "output": null,
+      "error": null,
+      "artifact": null
+    },
+    {
+      "step": "15. results persisted; state survives backend restart",
+      "ok": true,
+      "at": "2026-12-14T23:36:14+00:00",
+      "before": {
+        "research": 1,
+        "artifacts": 3,
+        "memories": 14,
+        "workspace_files": 2,
+        "forge_status": "registered",
+        "acquisitions": [
+          "missing",
+          "proposal_ready"
+        ],
+        "policy": "builtin-developer"
+      },
+      "after": {
+        "research": 1,
+        "artifacts": 3,
+        "memories": 14,
+        "workspace_files": 2,
+        "forge_status": "registered",
+        "acquisitions": [
+          "missing",
+          "proposal_ready"
+        ],
+        "policy": "builtin-developer"
+      }
+    },
+    {
+      "step": "16. configure the multimedia adapter",
+      "ok": null,
+      "at": "2026-12-14T23:36:15+00:00",
+      "blocked": "No ComfyUI (or other image backend) is reachable: no GPU and model downloads (huggingface.co) are blocked in this environment. Nothing was generated.",
+      "comfyui_status": "implemented_not_live_verified"
+    },
+    {
+      "step": "17. submit a real image-generation task",
+      "ok": null,
+      "at": "2026-12-14T23:36:15+00:00",
+      "blocked": "No ComfyUI (or other image backend) is reachable: no GPU and model downloads (huggingface.co) are blocked in this environment. Nothing was generated.",
+      "comfyui_status": "implemented_not_live_verified"
+    },
+    {
+      "step": "18. retrieve the generated image",
+      "ok": null,
+      "at": "2026-12-14T23:36:15+00:00",
+      "blocked": "No ComfyUI (or other image backend) is reachable: no GPU and model downloads (huggingface.co) are blocked in this environment. Nothing was generated.",
+      "comfyui_status": "implemented_not_live_verified"
+    },
+    {
+      "step": "19. register the image as an artifact",
+      "ok": null,
+      "at": "2026-12-14T23:36:15+00:00",
+      "blocked": "No ComfyUI (or other image backend) is reachable: no GPU and model downloads (huggingface.co) are blocked in this environment. Nothing was generated.",
+      "comfyui_status": "implemented_not_live_verified"
+    }
+  ]
+}

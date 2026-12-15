@@ -14,7 +14,7 @@ from nemesis.audit.service import audit
 from nemesis.brain import service
 from nemesis.core.config import get_settings
 from nemesis.core.database import get_db
-from nemesis.domain.enums import ProviderKind
+from nemesis.domain.enums import CostClass, ProviderKind
 from nemesis.domain.models import AIProvider
 from nemesis.security.deps import Principal, require
 from nemesis.security.permissions import Permission
@@ -40,6 +40,7 @@ class ProviderCreate(BaseModel):
     max_retries: int = Field(default=1, ge=0, le=5)
     context_limit_tokens: int = Field(default=8192, ge=512, le=2_000_000)
     structured_output: str = Field(default="json_schema", pattern=STRUCTURED)
+    cost_class: CostClass | None = None  # default: local for localhost/mock, paid if is_paid, else unknown
 
 
 class ProviderUpdate(BaseModel):
@@ -53,6 +54,7 @@ class ProviderUpdate(BaseModel):
     max_retries: int | None = Field(default=None, ge=0, le=5)
     context_limit_tokens: int | None = Field(default=None, ge=512, le=2_000_000)
     structured_output: str | None = Field(default=None, pattern=STRUCTURED)
+    cost_class: CostClass | None = None
 
 
 class ProviderOut(BaseModel):
@@ -76,6 +78,9 @@ class ProviderOut(BaseModel):
     last_error: str | None
     last_latency_ms: int | None
     consecutive_failures: int
+    cost_class: str
+    capability_metadata: dict[str, Any]
+    rate_limited_until: datetime | None
     discovered_models: list[Any]
     total_requests: int
     total_input_tokens: int

@@ -76,6 +76,47 @@ class Settings(BaseSettings):
     # Mock providers exist ONLY for labelled automated tests.
     allow_mock_provider: bool = False
 
+    # --- Phase 03: Universal Capability Engine ------------------------------
+    # Real public web research (network egress). Disabled by default.
+    web_research_enabled: bool = False
+    # Built-in public search adapters (no API key needed) and optional SearXNG.
+    research_providers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["github", "npm", "pypi"])
+    searxng_url: str | None = None
+    # Optional host allow/deny lists for web.fetch (empty allowlist = any public host).
+    research_host_allowlist: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    research_host_denylist: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    research_max_response_bytes: int = Field(default=2_000_000, ge=10_000, le=50_000_000)
+    research_fetch_timeout_seconds: float = Field(default=20.0, gt=0, le=300)
+    research_min_host_interval_seconds: float = Field(default=1.0, ge=0, le=60)
+    research_daily_requests_per_agent: int = Field(default=200, ge=0)
+    research_user_agent: str = "NemesisResearchBot/0.3 (+local research agent; respects robots.txt)"
+    # Isolated sandbox (Docker, rootless user, no network). Disabled by default.
+    sandbox_enabled: bool = False
+    sandbox_image: str = "nemesis-sandbox:0.3"
+    sandbox_docker_bin: str = "docker"
+    sandbox_cpus: float = Field(default=1.0, gt=0, le=16)
+    sandbox_memory_mb: int = Field(default=512, ge=64, le=65_536)
+    sandbox_pids_limit: int = Field(default=128, ge=16, le=4096)
+    sandbox_default_timeout_seconds: int = Field(default=60, ge=1, le=3600)
+    sandbox_max_timeout_seconds: int = Field(default=300, ge=1, le=86_400)
+    sandbox_daily_seconds_per_agent: int = Field(default=1_800, ge=0)
+    workspace_root: str = "var/workspaces"
+    workspace_quota_mb: int = Field(default=200, ge=1, le=1_000_000)
+    # Packages an agent may install into its sandbox workspace without per-use
+    # owner authorization (binary wheels from PyPI only). Empty = none.
+    sandbox_package_allowlist: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # Artifact storage.
+    artifact_root: str = "var/artifacts"
+    artifact_quota_mb_per_agent: int = Field(default=500, ge=1)
+    artifact_quota_mb_total: int = Field(default=10_000, ge=1)
+    artifact_max_file_mb: int = Field(default=100, ge=1)
+    # Capability acquisition limits.
+    acquisition_max_attempts: int = Field(default=3, ge=1, le=50)
+    acquisition_max_open_projects: int = Field(default=20, ge=1, le=10_000)
+    forge_max_repair_attempts: int = Field(default=2, ge=0, le=10)
+    # Reasoning models (e.g. Qwen3) spend most of their output on <think>; too low a limit yields no code at all.
+    forge_max_output_tokens: int = Field(default=4096, ge=256, le=32768)
+
     @field_validator("secret_key")
     @classmethod
     def _secret_strength(cls, value: SecretStr) -> SecretStr:
@@ -87,7 +128,8 @@ class Settings(BaseSettings):
             raise ValueError("NEMESIS_SECRET_KEY still contains a placeholder value")
         return value
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "research_providers", "research_host_allowlist", "research_host_denylist",
+                     "sandbox_package_allowlist", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):

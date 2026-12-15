@@ -226,6 +226,10 @@ class Agent(UUIDPrimaryKey, Timestamps, Base):
     memory_config: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
     # Autonomous execution is disabled until the owner enables it.
     autonomy_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Phase 03: permission template for autonomous capability use (NULL = no policy:
+    # only explicit capability grants apply). Agents can never change this.
+    autonomy_policy_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("autonomy_policies.id", ondelete="SET NULL"), index=True)
     autonomy_interval_seconds: Mapped[int | None] = mapped_column(Integer)
     schedule_status: Mapped[str] = mapped_column(String(32), nullable=False, default=ScheduleStatus.INACTIVE.value)
     next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
@@ -536,6 +540,11 @@ class AIProvider(UUIDPrimaryKey, Timestamps, Base):
     total_requests: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Phase 03: cost classification (unknown pricing is never treated as free),
+    # tested model capabilities and rate-limit tracking.
+    cost_class: Mapped[str] = mapped_column(String(16), nullable=False, default="unknown")
+    capability_metadata: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
+    rate_limited_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AgentDNA(UUIDPrimaryKey, CreatedAt, Base):
@@ -606,6 +615,8 @@ class SchedulerJob(UUIDPrimaryKey, Timestamps, Base):
     lease_owner: Mapped[str | None] = mapped_column(String(120))
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Phase 03: visible cancellation progress, e.g. "pending_upstream_model_call".
+    cancel_state: Mapped[str | None] = mapped_column(String(40))
     payload: Mapped[dict[str, Any]] = mapped_column(nullable=False, default=dict)
     error: Mapped[str | None] = mapped_column(String(1000))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -730,3 +741,7 @@ class AgentMigration(UUIDPrimaryKey, CreatedAt, Base):
     to_dimension_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dimensions.id", ondelete="CASCADE"), nullable=False)
     reason: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+# Phase 03 models live in their own module; importing it registers them on Base.metadata.
+from nemesis.domain.capability_models import *  # noqa: E402,F401,F403

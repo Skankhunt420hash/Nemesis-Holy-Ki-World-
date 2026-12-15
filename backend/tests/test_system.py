@@ -13,13 +13,13 @@ def test_ready_reports_database_and_migrations(client):
     body = resp.json()
     assert body["status"] == "ready"
     assert body["checks"]["database"]["ok"] is True
-    assert body["checks"]["migrations"]["revision"] == "0002_genesis_engine"
+    assert body["checks"]["migrations"]["revision"] == "0003_capability_engine"
 
 
 def test_version(client):
     body = client.get("/api/v1/system/version").json()
     assert body["version"] == __version__
-    assert body["phase"] == "02"
+    assert body["phase"] == "03"
 
 
 def test_request_id_and_security_headers(client):

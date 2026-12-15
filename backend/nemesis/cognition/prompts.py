@@ -50,6 +50,9 @@ def data_block(data: dict[str, Any], max_chars: int) -> str:
     raw = json.dumps(data, default=str, ensure_ascii=False)
     if len(raw) > max_chars:
         raw = raw[:max_chars] + "…(truncated)"
+    # Untrusted text must not be able to close the block (e.g. a web page containing "</DATA>"):
+    # '<' and '>' only occur inside JSON strings, where \u003c / \u003e are equivalent escapes.
+    raw = raw.replace("<", "\\u003c").replace(">", "\\u003e")
     return f"<DATA untrusted=\"true\">\n{raw}\n</DATA>"
 
 

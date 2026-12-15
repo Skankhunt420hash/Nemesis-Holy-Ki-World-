@@ -11,6 +11,8 @@ RUN pip install -r requirements.txt
 COPY alembic.ini .
 COPY migrations ./migrations
 COPY nemesis ./nemesis
+# Artifact + workspace storage (mounted as a volume in docker-compose.yml).
+RUN mkdir -p /app/var && chown nemesis:nemesis /app/var
 
 USER nemesis
 EXPOSE 8000

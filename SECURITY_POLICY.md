@@ -1,6 +1,6 @@
 # Security Policy
 
-Security is implemented from Phase 01 and reviewed in every phase (last review: Phase 02).
+Security is implemented from Phase 01 and reviewed in every phase (last review: Phase 03).
 
 ## Implemented in Phase 01
 | Control | Implementation |
@@ -38,6 +38,36 @@ Security is implemented from Phase 01 and reviewed in every phase (last review: 
 | No host access | Agents have no shell, file system, network or Docker access. `workspace_ref` is a logical identifier only. |
 | New permissions | `agents:control`, `agents:chat`, `memories:read`, `memories:write`, `providers:read` (operator); `providers:write`, `capabilities:manage`, `scheduler:control` (admin). |
 
+## Phase 03 — capability engine security
+
+| Threat (Phase 03 checklist) | Control | Verified by |
+|---|---|---|
+| Unauthorized capability execution | Central broker: policy ∪ explicit grants; no policy + no grant → denied; restricted scopes need a per-use owner approval bound to agent + capability + arguments, single-use | `test_policy_controls_permissions_and_agents_cannot_escalate`, `test_restricted_action_requires_per_use_owner_authorization` |
+| Cross-agent workspace / memory access | Workspaces resolved only within the calling agent; memory queries scoped by agent | `test_workspaces_are_isolated_between_agents`, `test_memory_of_other_agent_is_not_reachable` |
+| Path traversal / symlink escape | Normalised relative paths, symlinks never followed, resolved path must stay inside the workspace | `test_workspace_paths_reject_traversal_and_symlink_escape` |
+| Unsafe URLs / private-network requests | Network guard: http(s) only, no credentials, DNS checked against private/loopback/link-local/metadata ranges on every redirect | `test_ssrf_guard_rejects_unsafe_urls`, `test_ssrf_guard_rejects_dns_to_private_address` |
+| Prompt injection from web pages | Retrieved content only inside `<DATA untrusted="true">` blocks; `<`/`>` escaped so content cannot close the block; findings stored as agent claims; model output can only call registered, permitted capabilities | `test_untrusted_web_content_cannot_close_the_data_block` (+ benchmark case `injection`) |
+| Malicious tool outputs | Output validated against the capability's schema; forged-tool results parsed host-side behind a random nonce marker | `test_malicious_tool_output_is_rejected_by_output_validation`, forge sandbox tests |
+| Unauthorized privilege changes | Policies/grants only via owner/admin API (`policies:write`, `capabilities:manage`); restricted scopes cannot be placed in a policy; no agent capability touches permissions | `test_policies_reject_restricted_scopes_and_builtins_are_read_only`, `test_operator_cannot_decide_authorizations` |
+| Secret exposure | Keys only via `NEMESIS_PROVIDER_*` / `NEMESIS_INTEGRATION_*` env var names, never stored or returned; app secrets cannot be referenced | `test_integrations_need_live_probe_and_never_store_secrets`, `test_provider_cannot_reference_application_secrets` |
+| Resource exhaustion | Sandbox CPU/memory/pids/time limits, workspace + artifact quotas, daily execution/research/sandbox limits per policy, research budgets per mode | `test_workspace_quota_bounds_resource_use`, `test_sandbox_self_test_verifies_isolation` |
+| Infinite task loops | Bounded cycles, forge repair limit, acquisition attempt budget, message loop limits | `test_acquisition_attempt_budget_prevents_endless_retries`, Phase 02 messaging tests |
+| Duplicate execution | One open job per agent; identical pending authorizations deduplicated; approvals single-use | `test_restricted_action_requires_per_use_owner_authorization` |
+| Uncontrolled replication | Population and clone limits (Phase 02) | `test_population_limit`, `test_clone_limits` |
+| Unauthorized dependency installation | `deps.install` only for owner-allowlisted packages; anything else is a restricted `deps.request_install` | `test_dependency_installation_needs_allowlist_or_owner_authorization` |
+| Paid provider fallback | Cost classes; `paid` and `unknown` blocked (also for routes/fallbacks) unless paid services are enabled | `test_unknown_and_paid_providers_are_blocked_without_paid_enable` |
+| Execution after cancellation | Cancel checked before start and between steps; abandoned model calls block further tool actions | `test_no_execution_after_cancellation`, `test_model_call_cancellation_abandons_upstream_call` |
+| Emergency stop | Broker refuses every capability while active; running sandbox containers are killed via their cancel predicate | `test_emergency_stop_blocks_capabilities`, `test_emergency_stop_kills_a_running_sandbox_task` (real container killed) |
+
+Every denial is written to `capability_executions` (status `denied`/`cancelled`/`failed` with an error code)
+plus `AuditLog` — an auditable record of refused operations.
+
+**Sandbox:** Docker container per run, `--network none` (except an authorized, allowlisted package install),
+read-only root, non-root uid 10001, `--cap-drop ALL`, `no-new-privileges`, limits, tmpfs `/tmp`, only the agent's own
+workspace mounted. No Docker socket inside the sandbox or the Compose containers. Without Docker the sandbox is
+unavailable — never a host fallback. Docker itself is a shared-kernel boundary; for hostile multi-tenant use a
+stronger runtime (gVisor, Kata, Firecracker) should replace it.
+
 ## Known gaps (to address before any internet-facing deployment)
 - Rate limiter is per-process memory; needs a shared store when scaled horizontally.
   Behind a reverse proxy all clients share the proxy IP unless trusted forwarded headers are configured.
@@ -46,6 +76,8 @@ Security is implemented from Phase 01 and reviewed in every phase (last review: 
 - No TLS termination in the provided Compose file (localhost-only ports).
 - Failed-login events store the submitted username (truncated to 64 chars).
 - Backups and point-in-time recovery are not automated yet (Phase 22, earlier if data matters).
+- Integration and provider URLs are admin-controlled and may point at private hosts (needed for local
+  services); agent web fetches are SSRF-guarded, owner-configured endpoints are not.
 - Provider `base_url` is admin-controlled and not restricted to an allowlist: an admin can point the
   backend at internal hosts (SSRF by design of a "local model" feature). Restrict network egress of
   the backend process in production.
@@ -53,13 +85,12 @@ Security is implemented from Phase 01 and reviewed in every phase (last review: 
   guarantee is that outputs cannot exceed the agent's registered capabilities.
 - Owner chat requests wait synchronously for the model (bounded by the provider timeout).
 
-## Future boundaries (designed, not implemented)
-- Agent tool execution only in isolated sandboxes without host/Docker-socket access, with
-  network egress policies, per-capability permissions and budgets (`agents/interfaces.py`).
-- All web/tool content is treated as **untrusted data**, never as instructions (`ToolResult.untrusted`).
-- Consequential external actions (payments, customer data, public releases) require explicit
-  human approval (`waiting_for_approval` state, `ToolSpec.requires_approval`).
-- Agents can never modify their own permissions or disable security controls (constitution §D, §M).
+## Boundaries
+- Implemented in Phase 03: sandboxed tool execution without host/Docker-socket access, per-capability
+  permissions and budgets, untrusted-data handling of web/tool content, per-use owner approval for
+  consequential actions (restricted scopes), agents cannot modify their own permissions.
+- Still future: network egress policies per sandbox run beyond on/off, stronger isolation runtimes,
+  payments / customer data / public releases (no capability exists for them).
 
 ## Reporting
 Report vulnerabilities privately to the project owner. Do not open public issues for security problems.

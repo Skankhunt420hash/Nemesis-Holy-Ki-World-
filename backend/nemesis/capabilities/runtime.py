@@ -46,6 +46,21 @@ class CapabilityContext:
     goal_id: uuid.UUID | None = None
     actor: str = "agent"  # agent (runtime) | owner (manual invocation)
     actor_user_id: uuid.UUID | None = None
+    # Phase 03 (filled in by the execution broker)
+    execution_id: uuid.UUID | None = None
+    job_id: uuid.UUID | None = None
+    authorization_id: uuid.UUID | None = None
+    deadline: float | None = None  # time.monotonic() deadline
+    cancel: Callable[[], bool] | None = None  # True => stop as soon as possible
+    mode: str | None = None  # performance mode used to size research budgets
+
+    def cancelled(self) -> bool:
+        return bool(self.cancel and self.cancel())
+
+    def remaining(self, default: float) -> float:
+        if self.deadline is None:
+            return default
+        return max(0.0, min(default, self.deadline - time.monotonic()))
 
 
 @dataclass(frozen=True)
@@ -63,14 +78,62 @@ class CapabilityDefinition:
     availability: str = "available"
     validation_status: str = "tested"
     handler_ref: str = ""
+    # Phase 03 — Universal Capability Engine metadata
+    category: str = "agent_collaboration"
+    agent_permissions: tuple[str, ...] = ("internal.self",)  # agent-scope permissions (autonomy policies)
+    dependencies: tuple[str, ...] = ()
+    estimated_cost: dict[str, Any] = field(default_factory=lambda: {"currency": "none", "amount": 0})
+    timeout_seconds: int = 30
+    supports_cancellation: bool = False
+    license: str = "internal"
+    provenance: dict[str, Any] = field(default_factory=lambda: {"origin": "nemesis-core"})
+    compatibility: dict[str, Any] = field(default_factory=dict)
+    risk_level: str = "low"
+    requires_network: bool = False
+    requires_sandbox: bool = False
+    # Non-empty => restricted action: agents must obtain owner authorization per use.
+    restricted_scope: str = ""
+    # Long-running/networked handlers run "isolated": signature (ctx, args) and
+    # they manage their own short transactions (no locks held across slow I/O).
+    isolated: bool = False
+    output_model: type[BaseModel] | None = None
+    # Returns (available, reason). Evaluated at invocation time.
+    availability_check: Callable[[], tuple[bool, str]] | None = None
+    installation_status: str = "builtin"
+    owner: str = "system"
+    source: str = "builtin"
+    is_paid: bool = False
+
+    def current_availability(self) -> tuple[bool, str]:
+        if self.availability != "available":
+            return False, f"capability is {self.availability}"
+        if self.availability_check is not None:
+            try:
+                return self.availability_check()
+            except Exception as exc:  # pragma: no cover - defensive
+                return False, f"availability check failed: {type(exc).__name__}"
+        return True, ""
+
+    def output_json_schema(self) -> dict[str, Any]:
+        return self.output_model.model_json_schema() if self.output_model else self.output_schema
 
     def describe(self) -> dict[str, Any]:
+        ok, reason = self.current_availability()
         return {
             "id": self.id, "name": self.name, "description": self.description, "version": self.version,
-            "input_schema": self.input_model.model_json_schema(), "output_schema": self.output_schema,
-            "required_permission": self.required_permission, "execution_handler": self.handler_ref,
-            "resource_requirements": self.resource_requirements, "trust_status": self.trust_status,
-            "availability": self.availability, "validation_status": self.validation_status,
+            "category": self.category, "input_schema": self.input_model.model_json_schema(),
+            "output_schema": self.output_json_schema(), "required_permission": self.required_permission,
+            "agent_permissions": list(self.agent_permissions), "execution_handler": self.handler_ref,
+            "dependencies": list(self.dependencies), "resource_requirements": self.resource_requirements,
+            "estimated_cost": self.estimated_cost, "timeout_seconds": self.timeout_seconds,
+            "supports_cancellation": self.supports_cancellation, "trust_status": self.trust_status,
+            "availability": "available" if ok else ("unavailable" if self.availability == "available" else self.availability),
+            "availability_reason": reason, "validation_status": self.validation_status, "license": self.license,
+            "provenance": self.provenance, "compatibility": self.compatibility, "risk_level": self.risk_level,
+            "requires_network": self.requires_network, "requires_sandbox": self.requires_sandbox,
+            "restricted_scope": self.restricted_scope, "requires_owner_authorization": bool(self.restricted_scope),
+            "installation_status": self.installation_status, "owner": self.owner, "source": self.source,
+            "is_paid": self.is_paid,
         }
 
 
@@ -184,13 +247,19 @@ class RequestCapabilityIn(CapabilityRequestSpec):
     @field_validator("capability_name")
     @classmethod
     def _must_be_missing(cls, value: str) -> str:
-        if value.strip().lower() in REGISTRY:
+        if value.strip().lower() in CORE_CAPABILITIES:
             raise ValueError("capability_name must name the MISSING capability you need (e.g. web.research), "
                              "not one that already exists")
         return value
 
 
 def _request_capability(session: Session, ctx: CapabilityContext, args: RequestCapabilityIn) -> dict[str, Any]:
+    from nemesis.capabilities import catalog
+
+    name = args.capability_name.strip().lower()
+    if name in {d.id for d in catalog.usable_for_agent(session, ctx.agent_id)}:
+        raise AppError(f"'{name}' is already available to you; use it directly instead of requesting it",
+                       code="capability_already_available")
     return record_capability_request(session, ctx, args.capability_name, args.description, args.justification,
                                      args.goal_id or ctx.goal_id)
 
@@ -215,9 +284,22 @@ def record_capability_request(session: Session, ctx: CapabilityContext, name: st
                     content=f"Requested missing capability '{req.capability_name}': {justification[:300]}",
                     source=f"capability_request:{req.id}", importance=0.7, confidence=1.0,
                     trust=memory.MemoryTrust.SYSTEM_OBSERVED)
+    acquisition_id = None
+    try:  # every request joins (or opens) one acquisition project per requirement
+        from nemesis.acquisition import service as acquisition
+
+        nested = session.begin_nested()
+        project, _ = acquisition.create_or_attach(session, req.capability_name, description=description,
+                                                  agent_id=ctx.agent_id, request_id=req.id)
+        nested.commit()
+        acquisition_id = str(project.id)
+    except AppError:
+        nested.rollback()  # acquisition limit reached: the request itself is still recorded
     record_event(session, "agent.capability_requested", agent_id=ctx.agent_id,
-                 payload={"request_id": str(req.id), "capability": req.capability_name})
-    return {"request_id": str(req.id), "status": req.status, "duplicate": False}
+                 payload={"request_id": str(req.id), "capability": req.capability_name,
+                          "acquisition_project_id": acquisition_id})
+    return {"request_id": str(req.id), "status": req.status, "duplicate": False,
+            "acquisition_project_id": acquisition_id}
 
 
 class ProposeImprovementIn(ImprovementProposalSpec):
@@ -275,9 +357,14 @@ for _defn in [
     CapabilityDefinition("improvement.propose", "Propose improvement", "Record a structured self-improvement proposal.",
                          "1.0", ProposeImprovementIn, _propose_improvement, "improvement.propose", {"proposal_id": "uuid"}),
 ]:
-    register(CapabilityDefinition(**{**_defn.__dict__, "handler_ref": f"{__name__}.{_defn.handler.__name__}"}))
+    _category = {"profile.read": "agent_self", "memory.read_own": "memory", "memory.search": "memory",
+                 "goal.create": "planning", "task.propose": "planning", "message.send": "communication",
+                 "capability.request": "technology_acquisition", "improvement.propose": "nemesis_development"}[_defn.id]
+    register(CapabilityDefinition(**{**_defn.__dict__, "handler_ref": f"{__name__}.{_defn.handler.__name__}",
+                                     "category": _category, "provenance": {"origin": "nemesis-core", "phase": "02"}}))
 
 DEFAULT_GRANTS = tuple(REGISTRY)
+CORE_CAPABILITIES = frozenset(DEFAULT_GRANTS)  # the Phase 02 internal set (always granted to new agents)
 
 
 def granted_ids(session: Session, agent_id: uuid.UUID) -> list[str]:
@@ -286,9 +373,14 @@ def granted_ids(session: Session, agent_id: uuid.UUID) -> list[str]:
 
 
 def grant(session: Session, agent_id: uuid.UUID, capability_id: str, *, actor_user_id: uuid.UUID | None) -> AgentCapability:
-    defn = REGISTRY.get(capability_id)
+    from nemesis.capabilities import catalog
+
+    defn = catalog.resolve(session, capability_id)
     if defn is None:
         raise AppError(f"Unknown capability '{capability_id}'", code="unknown_capability")
+    if defn.restricted_scope:
+        raise AppError("Restricted capabilities cannot be granted permanently; they need per-use owner authorization",
+                       code="restricted_capability")
     row = session.scalar(select(AgentCapability).where(AgentCapability.agent_id == agent_id,
                                                        AgentCapability.capability_key == capability_id))
     if row is None:
@@ -315,51 +407,16 @@ def revoke(session: Session, agent_id: uuid.UUID, capability_id: str, *, actor_u
 
 
 def available_for(session: Session, agent_id: uuid.UUID) -> list[CapabilityDefinition]:
-    granted = set(granted_ids(session, agent_id))
-    return [d for d in REGISTRY.values() if d.id in granted and d.availability == "available"]
+    """Capabilities this agent may use now (explicit grants + autonomy policy), via the catalogue."""
+    from nemesis.capabilities import catalog
+
+    return catalog.usable_for_agent(session, agent_id)
 
 
 def execute(session: Session, ctx: CapabilityContext, capability_id: str, arguments: dict[str, Any]) -> TaskResult:
-    """Run one capability. Never raises for expected failures; returns a TaskResult."""
-    started = time.perf_counter()
+    """Run one capability through the central execution broker (Phase 03).
 
-    def done(ok: bool, output: Any = None, error: str | None = None, code: str | None = None) -> TaskResult:
-        result = TaskResult(capability=capability_id, ok=ok, output=output, error=error, error_code=code,
-                            duration_ms=int((time.perf_counter() - started) * 1000))
-        audit(session, action="capability.execute", actor_type=ctx.actor, actor_user_id=ctx.actor_user_id,
-              outcome="success" if ok else ("denied" if code in ("permission_denied", "budget_exceeded") else "error"),
-              target_type="agent", target_id=ctx.agent_id,
-              details={"capability": capability_id, "cycle_id": str(ctx.cycle_id) if ctx.cycle_id else None,
-                       "error_code": code})
-        return result
+    Never raises for expected failures; returns a TaskResult."""
+    from nemesis.capabilities import broker
 
-    defn = REGISTRY.get(capability_id)
-    if defn is None:
-        return done(False, error=f"Capability '{capability_id}' does not exist in the registry", code="unknown_capability")
-    if defn.availability != "available":
-        return done(False, error="Capability is not available", code="unavailable")
-    if capability_id not in granted_ids(session, ctx.agent_id):
-        return done(False, error="Agent is not permitted to use this capability", code="permission_denied")
-    try:
-        budget.check_capability_call(session, ctx.agent_id)
-    except budget.BudgetExceededError as exc:
-        return done(False, error=exc.message, code="budget_exceeded")
-    try:
-        args = defn.input_model.model_validate(arguments or {})
-    except ValidationError as exc:
-        return done(False, error=f"Invalid arguments: {exc.errors()[0].get('msg', 'invalid')}"[:300], code="invalid_arguments")
-    savepoint = session.begin_nested()
-    try:
-        output = defn.handler(session, ctx, args)
-        savepoint.commit()
-    except AppError as exc:
-        savepoint.rollback()
-        budget.charge_capability_call(session, ctx.agent_id)
-        return done(False, error=exc.message, code=exc.code)
-    except Exception as exc:  # unexpected: record safely, never crash the cycle
-        savepoint.rollback()
-        logger.exception("capability_failed", extra={"capability": capability_id})
-        budget.charge_capability_call(session, ctx.agent_id)
-        return done(False, error=f"Internal error ({type(exc).__name__})", code="internal_error")
-    budget.charge_capability_call(session, ctx.agent_id)
-    return done(True, output=output)
+    return broker.invoke(session, ctx, capability_id, arguments)

@@ -96,6 +96,8 @@ def cancel_open(session: Session, agent_id: uuid.UUID, *, reason: str) -> Schedu
         job.error = reason[:1000]
     else:
         job.cancel_requested = True
+        # Running work stops at its next checkpoint; until then the stop is pending.
+        job.cancel_state = "pending"
     record_event(session, "scheduler.job_cancel_requested", agent_id=agent_id,
                  payload={"job_id": str(job.id), "status": job.status, "reason": reason[:200]})
     return job
@@ -107,7 +109,7 @@ def cancel_all(session: Session, *, reason: str) -> int:
         .values(status=JobStatus.CANCELLED.value, finished_at=utcnow(), error=reason[:1000])
     ).rowcount or 0
     running = session.execute(
-        update(SchedulerJob).where(SchedulerJob.status == JobStatus.RUNNING.value).values(cancel_requested=True)
+        update(SchedulerJob).where(SchedulerJob.status == JobStatus.RUNNING.value).values(cancel_requested=True, cancel_state="pending")
     ).rowcount or 0
     return queued + running
 

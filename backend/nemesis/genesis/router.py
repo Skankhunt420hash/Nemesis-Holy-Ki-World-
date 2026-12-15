@@ -369,9 +369,18 @@ class ManualExecute(BaseModel):
 
 @router.get(A + "/capabilities")
 def agent_capabilities(agent_id: uuid.UUID, _: Principal = READ, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
-    get_agent(db, agent_id)
+    from nemesis.capabilities import catalog
+
+    agent = get_agent(db, agent_id)
     granted = set(caps.granted_ids(db, agent_id))
-    return [{**d.describe(), "granted": d.id in granted} for d in caps.REGISTRY.values()]
+    view = {v["id"]: v for v in catalog.agent_view(db, agent)}
+    out = []
+    for key, v in view.items():
+        defn = catalog.resolve(db, key)
+        out.append({**(defn.describe() if defn else {}), "granted": key in granted, "agent_status": v["status"],
+                    "agent_status_detail": v["detail"], "source": v["source"]})
+    db.commit()  # catalogue sync
+    return out
 
 
 @router.post(A + "/capabilities/{capability_id}/grant")
@@ -497,6 +506,8 @@ def _job(j: SchedulerJob | None) -> dict[str, Any] | None:
         return None
     return {"id": str(j.id), "status": j.status, "source": j.source, "priority": j.priority, "attempts": j.attempts,
             "cancel_requested": j.cancel_requested, "error": j.error, "created_at": j.created_at.isoformat(),
+            "kind": j.kind, "cancel_state": j.cancel_state,
+            "capability": (j.payload or {}).get("capability"), "result": (j.payload or {}).get("result"),
             "started_at": j.started_at.isoformat() if j.started_at else None,
             "finished_at": j.finished_at.isoformat() if j.finished_at else None}
 

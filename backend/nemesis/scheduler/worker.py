@@ -22,6 +22,8 @@ from sqlalchemy import select, update
 
 from nemesis.agents.lifecycle import TransitionActor
 from nemesis.agents.service import transition_agent
+from nemesis.capabilities import catalog
+from nemesis.capabilities import jobs as capability_jobs
 from nemesis.cognition.engine import execute_job
 from nemesis.cognition.modes import resolve as resolve_mode
 from nemesis.core.config import get_settings
@@ -30,7 +32,7 @@ from nemesis.core.errors import AppError
 from nemesis.core.time import utcnow
 from nemesis.domain.enums import AgentLifecycleState as S
 from nemesis.domain.enums import JobSource, ScheduleStatus
-from nemesis.domain.models import Agent
+from nemesis.domain.models import Agent, SchedulerJob
 from nemesis.resources import budget
 from nemesis.scheduler import queue
 
@@ -43,6 +45,7 @@ class Worker:
         cap = get_settings().global_max_concurrent_cycles
         self.pool = ThreadPoolExecutor(max_workers=cap, thread_name_prefix="nemesis-cycle")
         self.futures: dict[uuid.UUID, Future[str]] = {}
+        catalog.load_plugins()
 
     # ------------------------------------------------------------------ steps
 
@@ -121,6 +124,11 @@ class Worker:
         thread = threading.Thread(target=beat, name=f"lease-{job_id}", daemon=True)
         thread.start()
         try:
+            with session_scope() as s:
+                job = s.get(SchedulerJob, job_id)
+                kind = job.kind if job is not None else ""
+            if kind == capability_jobs.JOB_KIND:
+                return capability_jobs.execute(job_id, self.worker_id)
             return execute_job(job_id, self.worker_id)
         finally:
             done.set()

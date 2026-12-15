@@ -68,6 +68,9 @@ def _clean_state() -> Iterator[None]:
         conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     deps.login_rate_limiter.cache_clear()
     deps.write_rate_limiter.cache_clear()
+    from nemesis.capabilities import catalog
+
+    catalog._last_sync = float("-inf")  # tables were truncated: re-sync the capability catalogue
     yield
 
 

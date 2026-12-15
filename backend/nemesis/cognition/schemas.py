@@ -67,6 +67,8 @@ class TaskResult(BaseModel):
     error: str | None = None
     error_code: str | None = None
     duration_ms: int = 0
+    execution_id: str | None = None
+    status: str | None = None  # broker execution status (succeeded, failed, denied, ...)
 
 
 class AgentEvent(BaseModel):

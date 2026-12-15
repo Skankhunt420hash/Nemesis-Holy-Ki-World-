@@ -123,6 +123,7 @@ class PerformanceMode(StrEnum):
 class ProviderKind(StrEnum):
     OPENAI_COMPATIBLE = "openai_compatible"
     OLLAMA = "ollama"
+    OMNIROUTE = "omniroute"  # OpenAI-compatible OmniRoute gateway
     MOCK_TEST = "mock_test"  # ONLY for labelled automated tests
 
 
@@ -208,3 +209,145 @@ class ProposalStatus(StrEnum):
     UNDER_REVIEW = "under_review"
     ACCEPTED = "accepted"
     REJECTED = "rejected"
+
+
+# --------------------------------------------------------------- Phase 03
+
+
+class CapabilityAvailability(StrEnum):
+    AVAILABLE = "available"
+    UNAVAILABLE = "unavailable"
+    REQUESTED = "requested"
+    RESEARCHING = "researching"
+    DEVELOPING = "developing"
+    TESTING = "testing"
+    AWAITING_AUTHORIZATION = "awaiting_authorization"
+    INSTALLED = "installed"
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
+    FAILED = "failed"
+    DEPRECATED = "deprecated"
+
+
+class ExecutionStatus(StrEnum):
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    DENIED = "denied"
+    CANCELLED = "cancelled"
+    TIMEOUT = "timeout"
+    AWAITING_AUTHORIZATION = "awaiting_authorization"
+
+
+class AutonomyProfile(StrEnum):
+    OBSERVER = "observer"
+    RESEARCHER = "researcher"
+    DEVELOPER = "developer"
+    ENTREPRENEUR = "entrepreneur"
+    SCIENTIST = "scientist"
+    CUSTOM = "custom"
+
+
+class ArtifactKind(StrEnum):
+    RESEARCH_REPORT = "research_report"
+    SOURCE_CODE = "source_code"
+    PROJECT_ARCHIVE = "project_archive"
+    TEST_REPORT = "test_report"
+    CONNECTOR_PACKAGE = "connector_package"
+    TOOL_PACKAGE = "tool_package"
+    INTEGRATION_PROPOSAL = "integration_proposal"
+    IMAGE = "image"
+    VIDEO = "video"
+    AUDIO = "audio"
+    DOCUMENTATION = "documentation"
+    BUILD_OUTPUT = "build_output"
+    DATA = "data"
+    OTHER = "other"
+
+
+class ResearchStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class ForgeKind(StrEnum):
+    TOOL = "tool"
+    CONNECTOR = "connector"
+
+
+class ForgeStatus(StrEnum):
+    DRAFT = "draft"
+    DEVELOPING = "developing"
+    TESTING = "testing"
+    VALIDATED = "validated"
+    FAILED = "failed"
+    UNVERIFIED = "unverified"  # code exists, external service unavailable for functional tests
+    REGISTERED = "registered"
+    DISABLED = "disabled"
+
+
+class AcquisitionStatus(StrEnum):
+    MISSING = "missing"
+    RESEARCHING = "researching"
+    TECHNOLOGY_SELECTED = "technology_selected"
+    PROPOSAL_READY = "proposal_ready"
+    DEVELOPING = "developing"
+    TESTING = "testing"
+    VALIDATED = "validated"
+    AWAITING_AUTHORIZATION = "awaiting_authorization"
+    REGISTERED = "registered"
+    ACTIVE = "active"
+    EVALUATED = "evaluated"
+    FAILED = "failed"
+    REJECTED = "rejected"
+
+
+class SkillKind(StrEnum):
+    INSTRUCTION = "instruction"
+    CAPABILITY = "capability"
+    WORKFLOW = "workflow"
+    CONNECTOR = "connector"
+
+
+class IntegrationKind(StrEnum):
+    OPENHANDS = "openhands"
+    OPENCLAW = "openclaw"
+    COMFYUI = "comfyui"
+    SEARXNG = "searxng"
+
+
+class VerificationStatus(StrEnum):
+    LIVE_VERIFIED = "live_verified"
+    IMPLEMENTED_NOT_LIVE_VERIFIED = "implemented_not_live_verified"
+    BLOCKED = "blocked"
+    NOT_IMPLEMENTED = "not_implemented"
+
+
+class AuthorizationStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXECUTED = "executed"
+    FAILED = "failed"
+
+
+class CostClass(StrEnum):
+    LOCAL = "local"
+    FREE_TIER = "free_tier"
+    PAID = "paid"
+    UNKNOWN = "unknown"  # never treated as free
+
+
+class ModelTaskKind(StrEnum):
+    GENERAL = "general"
+    RESEARCH = "research"
+    CODING = "coding"
+    PLANNING = "planning"
+    STRUCTURED = "structured"
+    EVALUATION = "evaluation"
+    CREATIVE = "creative"
+    EVOLUTION = "evolution"

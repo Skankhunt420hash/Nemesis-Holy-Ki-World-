@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select, text
@@ -26,7 +27,7 @@ from nemesis.brain.structured import extract_json, inline_schema, strip_private_
 from nemesis.core.config import Environment, get_settings
 from nemesis.core.errors import AppError, ConflictError, NotFoundError
 from nemesis.core.time import utcnow
-from nemesis.domain.enums import ProviderKind, ProviderStatus
+from nemesis.domain.enums import CostClass, ProviderKind, ProviderStatus
 from nemesis.domain.models import AIProvider, Agent
 from nemesis.resources import budget
 
@@ -55,20 +56,64 @@ def adapter_for(provider: AIProvider) -> Adapter:
 # --------------------------------------------------------------------------- CRUD
 
 
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
+
+
+def default_cost_class(kind: str, base_url: str, is_paid: bool) -> str:
+    """Owner can override. Unknown pricing is never assumed to be free."""
+    import urllib.parse
+
+    if is_paid:
+        return CostClass.PAID.value
+    if kind == ProviderKind.MOCK_TEST.value:
+        return CostClass.LOCAL.value
+    host = (urllib.parse.urlsplit(base_url).hostname or "").lower()
+    return CostClass.LOCAL.value if host in LOCAL_HOSTS else CostClass.UNKNOWN.value
+
+
+def cost_block_reason(provider: AIProvider) -> str | None:
+    if get_settings().paid_services_enabled:
+        return None
+    if provider.is_paid or provider.cost_class == CostClass.PAID.value:
+        return "Paid providers are disabled by configuration"
+    if provider.cost_class == CostClass.UNKNOWN.value:
+        return ("Provider pricing is unknown and unknown pricing is never treated as free: classify it as "
+                "'local' or 'free_tier' (owner decision) or enable paid services")
+    return None
+
+
+def _normalise_cost(data: dict, current: AIProvider | None = None) -> None:
+    is_paid = data.get("is_paid", current.is_paid if current else False)
+    cost = data.get("cost_class")
+    if cost is None and current is None:
+        data["cost_class"] = default_cost_class(data["kind"], data["base_url"], bool(is_paid))
+    elif cost == CostClass.PAID.value:
+        data["is_paid"] = True
+    elif cost is not None and is_paid and "is_paid" not in data:
+        data["is_paid"] = False
+    elif cost is not None and data.get("is_paid"):
+        raise AppError("is_paid=true requires cost_class 'paid'", code="invalid_cost_class")
+    if data.get("is_paid") and data.get("cost_class") is None and current is not None:
+        data["cost_class"] = CostClass.PAID.value
+
+
 def create_provider(session: Session, data: dict, *, actor_user_id: uuid.UUID) -> AIProvider:
     _assert_kind_allowed(data["kind"])
+    _normalise_cost(data)
     if session.scalar(select(AIProvider.id).where(AIProvider.name == data["name"])):
         raise ConflictError("A provider with this name already exists")
     provider = AIProvider(**data)
     session.add(provider)
     session.flush()
     audit(session, action="provider.create", actor_user_id=actor_user_id, target_type="ai_provider",
-          target_id=provider.id, details={"kind": provider.kind, "base_url": provider.base_url, "is_paid": provider.is_paid})
+          target_id=provider.id, details={"kind": provider.kind, "base_url": provider.base_url, "is_paid": provider.is_paid,
+                   "cost_class": provider.cost_class})
     return provider
 
 
 def update_provider(session: Session, provider_id: uuid.UUID, changes: dict, *, actor_user_id: uuid.UUID) -> AIProvider:
     provider = get_provider(session, provider_id)
+    _normalise_cost(changes, provider)
     for key, value in changes.items():
         setattr(provider, key, value)
     audit(session, action="provider.update", actor_user_id=actor_user_id, target_type="ai_provider",
@@ -118,8 +163,9 @@ def _record_failure_isolated(provider_id: uuid.UUID, error: str) -> None:
 
 
 def discover_models(session: Session, provider: AIProvider) -> list[str]:
-    if provider.is_paid and not get_settings().paid_services_enabled:
-        raise PaidProviderBlockedError("Paid providers are disabled by configuration")
+    reason = cost_block_reason(provider)
+    if reason:
+        raise PaidProviderBlockedError(reason)
     try:
         models = adapter_for(provider).list_models()
     except ProviderError as exc:
@@ -133,9 +179,10 @@ def discover_models(session: Session, provider: AIProvider) -> list[str]:
 def test_connection(session: Session, provider: AIProvider, model: str | None = None) -> dict:
     """Real connectivity test: model discovery + one tiny completion."""
     result: dict = {"provider": provider.name, "models": [], "completion_ok": False}
-    if provider.is_paid and not get_settings().paid_services_enabled:
-        # No network call at all to a paid provider while paid services are disabled.
-        result.update(error_code="paid_provider_blocked", error="Paid providers are disabled by configuration")
+    reason = cost_block_reason(provider)
+    if reason:
+        # No network call at all to a paid / unknown-cost provider while paid services are disabled.
+        result.update(error_code="paid_provider_blocked", error=reason)
         return result
     adapter = adapter_for(provider)
     try:
@@ -194,12 +241,50 @@ def resolve_brain(session: Session, agent: Agent) -> Brain:
     provider = session.get(AIProvider, agent.provider_id)
     if provider is None or not provider.enabled:
         raise NoProviderError("The assigned AI provider is missing or disabled: this agent cannot currently reason")
-    if provider.is_paid and not get_settings().paid_services_enabled:
-        raise PaidProviderBlockedError("Paid providers are disabled by configuration")
+    reason = cost_block_reason(provider)
+    if reason:
+        raise PaidProviderBlockedError(reason)
     model = agent.model_name or provider.default_model
     if not model:
         raise NoProviderError("No model is selected for this agent")
     return Brain(provider=provider, model=model, adapter=adapter_for(provider))
+
+
+CANCEL_POLL_SECONDS = 1.0
+
+
+class UpstreamAbandonedError(CancelledError):
+    """Cancellation arrived while a model call was in flight.
+
+    HTTP model APIs offer no reliable server-side cancel, so the call is
+    *abandoned*: its result is discarded, no further tool action happens and
+    the job is marked ``cancel_state='abandoned_upstream_model_call'``. The
+    upstream server may keep computing until its own timeout."""
+
+    code = "cancelled_upstream_abandoned"
+
+
+def _chat_cancellable(brain: Brain, request: ChatRequest, cancel: CancelCheck | None) -> ChatResponse:
+    if cancel is None:
+        return brain.adapter.chat(request)
+    box: dict[str, Any] = {}
+    done = threading.Event()
+
+    def call() -> None:
+        try:
+            box["resp"] = brain.adapter.chat(request)
+        except BaseException as exc:  # re-raised in the caller thread
+            box["exc"] = exc
+        finally:
+            done.set()
+
+    threading.Thread(target=call, name="nemesis-model-call", daemon=True).start()
+    while not done.wait(CANCEL_POLL_SECONDS):
+        if cancel():
+            raise UpstreamAbandonedError("Execution cancelled while a model call was running; the upstream call was abandoned")
+    if "exc" in box:
+        raise box["exc"]
+    return box["resp"]
 
 
 def _call_once(
@@ -215,7 +300,12 @@ def _call_once(
             raise budget.BudgetExceededError("Model call limit for this cycle reached")
         budget.check_model_call(session, agent_id)
         try:
-            resp = brain.adapter.chat(request)
+            resp = _chat_cancellable(brain, request, cancel)
+        except CancelledError:
+            # The upstream call was abandoned; it is still counted against the budget.
+            budget.charge_model_call(session, agent_id, 0)
+            stats.model_calls += 1
+            raise
         except ProviderError as exc:
             budget.charge_model_call(session, agent_id, 0)
             stats.model_calls += 1
@@ -272,3 +362,22 @@ def generate_structured(
                 Message("user", f"That output was invalid ({last_error[:300]}). Reply ONLY with JSON matching the schema."),
             ]
     raise StructuredOutputError(f"Model output did not match {schema.__name__}: {last_error[:300]}")
+
+
+def generate_text(
+    session: Session,
+    brain: Brain,
+    messages: list[Message],
+    *,
+    agent_id: uuid.UUID | None,
+    stats: CallStats,
+    max_model_calls: int,
+    max_tokens: int = 1200,
+    temperature: float = 0.2,
+    cancel: CancelCheck | None = None,
+) -> str:
+    """Free-text model output (e.g. source code). The caller validates it."""
+    resp = _call_once(session, brain, agent_id, ChatRequest(model=brain.model, messages=list(messages),
+                                                            max_tokens=max_tokens, temperature=temperature),
+                      stats, max_model_calls, cancel)
+    return strip_private_reasoning(resp.text)

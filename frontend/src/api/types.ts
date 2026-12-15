@@ -171,7 +171,7 @@ export interface Agent {
 export interface Provider {
   id: string;
   name: string;
-  kind: "openai_compatible" | "ollama" | "mock_test";
+  kind: "openai_compatible" | "ollama" | "omniroute" | "mock_test";
   base_url: string;
   api_key_env: string | null;
   default_model: string | null;

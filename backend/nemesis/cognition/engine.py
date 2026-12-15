@@ -84,6 +84,13 @@ class CycleRun:
             agent = s.get(Agent, self.agent_id)
             return agent is None or agent.lifecycle_state in (S.PAUSED.value, S.ARCHIVED.value)
 
+    def should_stop(self) -> bool:
+        """Non-raising variant for capability handlers (runtime limit => stop)."""
+        try:
+            return self.check()
+        except RuntimeLimitError:
+            return True
+
     def guard(self) -> None:
         if self.check():
             raise CancelledError("Cycle cancelled (owner pause/stop, emergency stop or lost lease)")
@@ -196,6 +203,8 @@ def execute_job(job_id: uuid.UUID, worker_id: str) -> str:
     try:
         status = _run_phases(run, goal_hint)
     except CancelledError as exc:
+        _set_cancel_state(run.job_id, "abandoned_upstream_model_call"
+                          if isinstance(exc, brain_service.UpstreamAbandonedError) else "stopped")
         status = _abort(run, CycleStatus.CANCELLED, exc.message, JobStatus.CANCELLED)
     except budget.BudgetExceededError as exc:
         status = _abort(run, CycleStatus.BUDGET_EXCEEDED, exc.message, JobStatus.COMPLETED,
@@ -206,6 +215,13 @@ def execute_job(job_id: uuid.UUID, worker_id: str) -> str:
         logger.exception("cycle_crashed")
         status = _fail(run, f"internal error: {type(exc).__name__}")
     return status
+
+
+def _set_cancel_state(job_id: uuid.UUID, state: str) -> None:
+    with session_scope() as s:
+        job = s.get(SchedulerJob, job_id)
+        if job is not None:
+            job.cancel_state = state
 
 
 def _persist_stats(cycle: CognitiveCycle, run: CycleRun) -> None:
@@ -334,7 +350,10 @@ def _run_phases(run: CycleRun, goal_hint: uuid.UUID | None) -> str:
 
     # 7. Execute authorized operations.
     results: list[TaskResult] = []
-    ctx = caps.CapabilityContext(agent_id=run.agent_id, cycle_id=run.cycle_id, goal_id=run.goal_id)
+    with session_scope() as s:
+        mode = s.get(Agent, run.agent_id).performance_mode
+    ctx = caps.CapabilityContext(agent_id=run.agent_id, cycle_id=run.cycle_id, goal_id=run.goal_id, job_id=run.job_id,
+                                 cancel=run.should_stop, mode=mode)
     for op in decision.operations[: profile.max_operations]:
         run.guard()
         with session_scope() as s:
@@ -345,11 +364,17 @@ def _run_phases(run: CycleRun, goal_hint: uuid.UUID | None) -> str:
     findings: list[Limitation] = []
     with session_scope() as s:
         agent = get_agent(s, run.agent_id)
-        missing = {r.capability for r in results if r.error_code == "unknown_capability"}
-        missing |= {st.capability for st in decision.plan.steps if st.capability and st.capability not in caps.REGISTRY}
+        missing = {r.capability for r in results if r.error_code in ("unknown_capability", "unavailable")}
+        from nemesis.capabilities import catalog as cap_catalog
+
+        usable_ids = {d.id for d in caps.available_for(s, agent.id)}
+        missing |= {st.capability for st in decision.plan.steps if st.capability and st.capability not in usable_ids}
         for name in sorted(missing):
+            known = cap_catalog.resolve(s, name)
+            reason = ("is not in the registry" if known is None else
+                      "exists but is not available or not permitted for this agent")
             caps.record_capability_request(
-                s, ctx, name, f"Capability '{name}' was required by the agent's plan but is not in the registry.",
+                s, ctx, name, f"Capability '{name}' was required by the agent's plan but {reason}.",
                 f"Needed for: {decision.plan.objective}"[:1000], run.goal_id)
             findings.append(Limitation(type=LimitationType.MISSING_TOOL, description=f"Capability '{name}' is not available",
                                        evidence=f"cycle {run.cycle_id}"))

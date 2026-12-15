@@ -1,7 +1,10 @@
 # NEMESIS HOLY AGENT WORLD — local stack.
 # Usage: cp .env.example .env  (then set real secrets)  &&  docker compose up --build
-# NOTE: this file was written in Phase 01 but could not be executed in the
-# development container (no Docker daemon). See DEVELOPMENT_STATUS.md.
+# Verified with Docker 29 / Compose v5 in Phase 03 (see DEVELOPMENT_STATUS.md).
+# The capability sandbox is NOT available inside this stack: the backend and worker containers get no
+# Docker socket (that would be host-root access), so sandbox capabilities report "unavailable" — there is
+# never a fallback to executing code in these containers or on the host. Run backend + worker on a host
+# with Docker (see docs/integrations.md) to use the sandbox.
 services:
   db:
     image: postgres:16-alpine
@@ -27,11 +30,38 @@ services:
       NEMESIS_CORS_ORIGINS: ${NEMESIS_CORS_ORIGINS:-http://localhost:8080}
       NEMESIS_EXTERNAL_EXECUTION_ENABLED: "false"
       NEMESIS_PAID_SERVICES_ENABLED: "false"
+      NEMESIS_SANDBOX_ENABLED: "false"
+      NEMESIS_WEB_RESEARCH_ENABLED: ${NEMESIS_WEB_RESEARCH_ENABLED:-false}
+    volumes:
+      - nemesis-data:/app/var
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
+    healthcheck:  # ready = database reachable and migrations at the expected revision
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if b'ready' in urllib.request.urlopen('http://127.0.0.1:8000/api/v1/system/ready', timeout=3).read() else 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Scheduler worker: executes queued cycles, research and capability jobs. Same image, no published port.
+  worker:
+    build: ./backend
+    command: ["python", "-m", "nemesis.worker"]
+    environment:
+      NEMESIS_ENV: ${NEMESIS_ENV:-development}
+      NEMESIS_DATABASE_URL: postgresql+psycopg://nemesis:${POSTGRES_PASSWORD}@db:5432/nemesis
+      NEMESIS_SECRET_KEY: ${NEMESIS_SECRET_KEY:?set NEMESIS_SECRET_KEY in .env}
+      NEMESIS_EXTERNAL_EXECUTION_ENABLED: "false"
+      NEMESIS_PAID_SERVICES_ENABLED: "false"
+      NEMESIS_SANDBOX_ENABLED: "false"
+      NEMESIS_WEB_RESEARCH_ENABLED: ${NEMESIS_WEB_RESEARCH_ENABLED:-false}
+    volumes:
+      - nemesis-data:/app/var
+    depends_on:
+      backend:
+        condition: service_healthy
 
   frontend:
     build: ./frontend
@@ -42,3 +72,4 @@ services:
 
 volumes:
   nemesis-db:
+  nemesis-data:

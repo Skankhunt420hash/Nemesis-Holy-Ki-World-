@@ -246,8 +246,26 @@ class MockTestAdapter(Adapter):
         return ChatResponse(text=text, input_tokens=10, output_tokens=len(text) // 4, latency_ms=1, model=request.model)
 
 
+class OmniRouteAdapter(OpenAICompatibleAdapter):
+    """OmniRoute gateway (https://github.com/cheaper-inference/OmniRoute): OpenAI-compatible
+    ``/v1`` surface (default http://localhost:20128/v1). NEMESIS never assumes that a routed
+    model is free: cost classification stays an explicit owner decision on the provider."""
+
+    kind = "omniroute"
+
+    def model_metadata(self) -> list[dict[str, Any]]:
+        body = self._http("GET", "/models")
+        out = []
+        for m in body.get("data", []) if isinstance(body, dict) else []:
+            if isinstance(m, dict) and "id" in m:
+                out.append({k: m[k] for k in ("id", "owned_by", "object", "created", "context_length", "pricing",
+                                              "capabilities", "provider") if k in m})
+        return out
+
+
 ADAPTERS: dict[str, type[Adapter]] = {
     OpenAICompatibleAdapter.kind: OpenAICompatibleAdapter,
+    OmniRouteAdapter.kind: OmniRouteAdapter,
     OllamaAdapter.kind: OllamaAdapter,
     MockTestAdapter.kind: MockTestAdapter,
 }

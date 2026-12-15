@@ -8,3 +8,6 @@ psycopg[binary]==3.3.10
 pydantic==2.14.4
 pydantic-settings==2.16.4
 email-validator==2.4.0
+# Phase 03 (verified with Python 3.13 on 2026-12-14)
+jsonschema==4.26.0
+PyYAML==6.0.4

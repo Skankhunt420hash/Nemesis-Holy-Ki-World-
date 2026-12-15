@@ -35,6 +35,21 @@ class Permission(StrEnum):
     PROVIDERS_READ = "providers:read"
     PROVIDERS_WRITE = "providers:write"
     SCHEDULER_CONTROL = "scheduler:control"
+    # Phase 03 — Universal Capability Engine
+    CAPABILITIES_READ = "capabilities:read"  # catalogue, executions, policies, research, workspaces (read)
+    CAPABILITIES_RUN = "capabilities:run"  # owner-started capability runs on behalf of an agent, cancel
+    AUTHORIZATIONS_DECIDE = "authorizations:decide"  # approve/reject restricted agent actions
+    POLICIES_WRITE = "policies:write"  # autonomy policies + assignment
+    ARTIFACTS_READ = "artifacts:read"
+    ARTIFACTS_MANAGE = "artifacts:manage"  # delete, change access
+    WORKSPACES_WRITE = "workspaces:write"
+    FORGE_WRITE = "forge:write"  # projects, owner code, tests, development runs
+    FORGE_REGISTER = "forge:register"  # register / rollback / disable capabilities
+    SKILLS_WRITE = "skills:write"
+    SKILLS_TRUST = "skills:trust"
+    ACQUISITION_WRITE = "acquisition:write"
+    INTEGRATIONS_READ = "integrations:read"
+    INTEGRATIONS_WRITE = "integrations:write"
 
 
 _VIEWER = {
@@ -53,6 +68,14 @@ _OPERATOR = _VIEWER | {
     Permission.MEMORIES_READ,
     Permission.MEMORIES_WRITE,
     Permission.PROVIDERS_READ,
+    Permission.CAPABILITIES_READ,
+    Permission.CAPABILITIES_RUN,
+    Permission.ARTIFACTS_READ,
+    Permission.WORKSPACES_WRITE,
+    Permission.FORGE_WRITE,
+    Permission.SKILLS_WRITE,
+    Permission.ACQUISITION_WRITE,
+    Permission.INTEGRATIONS_READ,
 }
 _ADMIN = _OPERATOR | {
     Permission.AUDIT_READ,
@@ -62,6 +85,12 @@ _ADMIN = _OPERATOR | {
     Permission.CAPABILITIES_MANAGE,
     Permission.PROVIDERS_WRITE,
     Permission.SCHEDULER_CONTROL,
+    Permission.AUTHORIZATIONS_DECIDE,
+    Permission.POLICIES_WRITE,
+    Permission.ARTIFACTS_MANAGE,
+    Permission.FORGE_REGISTER,
+    Permission.SKILLS_TRUST,
+    Permission.INTEGRATIONS_WRITE,
 }
 _OWNER = _ADMIN | {Permission.USERS_MANAGE_ROLES}
 

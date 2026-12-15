@@ -13,8 +13,9 @@ import {
 } from "../components/agent";
 import { Badge, Empty, ErrorNote, Panel, ShortId } from "../components/ui";
 import { useAsync } from "../useAsync";
+import { AgentCapabilities, AgentExecutions, AgentModels, AgentResearch, AgentSkills, AgentWorkspaces } from "./AgentEngineTabs";
 
-const TABS = ["overview", "goals", "cycles", "memory", "evolution", "conversation", "configuration"] as const;
+const TABS = ["overview", "goals", "cycles", "memory", "evolution", "conversation", "capabilities", "executions", "workspace", "research", "skills", "models", "configuration"] as const;
 type Tab = (typeof TABS)[number];
 
 export function Agents() {
@@ -192,6 +193,12 @@ function AgentProfile({ id, onChange }: { id: string; onChange: () => void }) {
           {tab === "memory" && <Memories agent={a} />}
           {tab === "evolution" && <Evolution agent={a} />}
           {tab === "conversation" && <ConversationPanel agent={a} />}
+          {tab === "capabilities" && <AgentCapabilities agent={a} />}
+          {tab === "executions" && <AgentExecutions agent={a} />}
+          {tab === "workspace" && <AgentWorkspaces agent={a} />}
+          {tab === "research" && <AgentResearch agent={a} />}
+          {tab === "skills" && <AgentSkills agent={a} />}
+          {tab === "models" && <AgentModels agent={a} />}
           {tab === "configuration" && <Configuration agent={a} onChange={refresh} />}
         </>
       )}

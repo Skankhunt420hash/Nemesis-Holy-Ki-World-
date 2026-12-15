@@ -13,7 +13,7 @@ from nemesis.security.deps import Principal, get_principal
 router = APIRouter(prefix="/system", tags=["system"])
 logger = logging.getLogger("nemesis.system")
 
-EXPECTED_REVISION = "0002_genesis_engine"
+EXPECTED_REVISION = "0003_capability_engine"
 
 
 @router.get("/health")

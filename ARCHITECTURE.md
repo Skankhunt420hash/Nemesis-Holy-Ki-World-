@@ -1,4 +1,4 @@
-# Architecture (Phase 02)
+# Architecture (Phase 03)
 
 ## Overview
 
@@ -35,6 +35,16 @@
 | `backend/nemesis/communication` | Owner ↔ agent conversations (real model replies, task proposals) |
 | `backend/nemesis/scheduler` | Persistent job queue (leases, SKIP LOCKED), worker loop, scheduler API; entry `python -m nemesis.worker` |
 | `backend/nemesis/resources` | Budgets: per-agent and global, rolling daily periods |
+| `backend/nemesis/capabilities` (Phase 03) | `catalog.py` plugin loading + catalogue sync, `broker.py` central execution path, `policies.py` autonomy policies & restricted scopes, `authorizations.py` per-use owner approvals, `jobs.py` owner capability runs (worker) |
+| `backend/nemesis/research` | Network guard (SSRF/robots/rate limits), search providers (GitHub, npm, PyPI, SearXNG), extraction, bounded deep-research engine |
+| `backend/nemesis/sandbox` | Docker sandbox runner, per-agent workspaces, terminal/code/test/git/dependency capabilities |
+| `backend/nemesis/artifacts` | Artifact storage (checksums, provenance, quotas, export) |
+| `backend/nemesis/forge` | Tool Forge / Connector Builder: static checks, sandbox test harness, model development loop, registration of forged capabilities |
+| `backend/nemesis/acquisition` | Capability acquisition lifecycle, Technology Hunter |
+| `backend/nemesis/skills` | Versioned skill library, SKILL.md import/export |
+| `backend/nemesis/integrations` | Owner-configured adapters: OpenHands, OpenClaw, ComfyUI, SearXNG; integration status matrix |
+| `backend/nemesis/brain/routing.py`, `benchmark.py` | Per-task model routing with fallback; reproducible benchmark suite |
+| `infra/sandbox` | Sandbox image (`nemesis-sandbox:0.3`) |
 | `backend/nemesis/business`, `simulation` | Module boundaries reserved for later phases (docstrings only) |
 | `backend/nemesis/api` | System, auth, admin, events routers |
 | `backend/nemesis/fixtures` | Clearly labelled development fixtures (GENESIS C-63) |
@@ -95,6 +105,32 @@ receives every event after commit; a WebSocket/SSE transport (Phase 13) will att
   `agent_goals`, `scheduler_jobs`, `cognitive_cycles`, `conversations`, `conversation_messages`,
   `agent_messages`, `capability_requests`, `improvement_proposals`, `agent_migrations`; extends `agents`,
   `agent_identities`, `agent_memories`, `agent_tasks`, `resource_budgets`.
+
+## Universal Capability Engine (Phase 03)
+```
+ cognitive cycle ─┐  owner manual run ─┐  worker job (capability / research / forge) ─┐  skill workflow ─┐
+                  ▼                    ▼                                              ▼                 ▼
+               ┌──────────────────────── broker.invoke ────────────────────────────────────────────────┐
+               │ resolve (registry + forged tools) → suspended? → available? → emergency stop / state   │
+               │ → cancelled? → permission (policy ∪ grants) → restricted scope → owner authorization   │
+               │ → daily limits → run (inline savepoint | isolated thread + timeout + cancel)           │
+               │ → validate output → capability_executions + audit + event                              │
+               └───────┬───────────────┬────────────────┬──────────────────┬────────────────────────────┘
+                       ▼               ▼                ▼                  ▼
+                 research/netguard  sandbox (Docker)  artifacts (var/)  integrations (owner-configured)
+```
+- Unknown capability names → `capability_requests` + deduplicated `acquisition_projects`.
+- Forged tools (`tool.*`, `connector.*`) are loaded from `capability_definitions` (source `forge`) and run
+  only in the sandbox.
+- Restricted scopes create `authorization_requests`; an approval is executed once by the worker.
+- Model calls for research / forge / hunter use `brain/routing.py` (task kind → provider/model, fallback,
+  cost class check).
+- Data (50 tables after `0003_capability_engine`): adds `capability_definitions`, `capability_executions`,
+  `autonomy_policies`, `authorization_requests`, `artifacts`, `workspaces`, `research_tasks`,
+  `forge_projects`, `forge_versions`, `acquisition_projects`, `skills`, `skill_versions`, `agent_skills`,
+  `integrations`, `media_jobs`, `model_assignments`, `model_benchmark_runs`.
+- Deployment: `docker-compose.yml` runs db, backend, worker and frontend; the sandbox requires a Docker host
+  and is disabled inside the Compose containers (no Docker socket, no host fallback).
 
 ## Extension points
 Marked `# EXTENSION:` in `domain/models.py`; runtime contracts in `agents/interfaces.py`

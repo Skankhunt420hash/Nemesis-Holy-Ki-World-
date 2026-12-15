@@ -182,3 +182,14 @@ input[type="range"] { padding: 0; }
 .event { flex-wrap: wrap; }
 .event > span:not(.event-type):not(.event-time) { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 .event > .event-time { white-space: normal; }
+
+/* Phase 03 — capability laboratory */
+.code-block { background: rgba(0, 0, 0, 0.35); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px 12px; font-size: 0.78rem; max-height: 360px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.subpanel { border-top: 1px solid var(--border-strong); margin-top: 16px; padding-top: 12px; }
+.subpanel h3 { margin: 0 0 8px; font-size: 1rem; }
+.subpanel h4 { margin: 14px 0 6px; font-size: 0.88rem; color: var(--muted); }
+button.link { background: none; border: none; padding: 0; color: var(--emerald); cursor: pointer; font: inherit; text-align: left; }
+button.link:hover { text-decoration: underline; }
+.form.inline { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.btn.danger { border-color: rgba(240, 86, 106, 0.5); color: var(--red); }
+details > summary { cursor: pointer; margin: 8px 0; }

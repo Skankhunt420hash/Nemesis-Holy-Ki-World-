@@ -2,6 +2,66 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/), versions follow SemVer.
 
+## [0.3.0] — 2026-12-14 — Phase 03: Universal Capability Engine
+
+### Added
+- **Universal Capability Engine**: typed capability plugins (7 plugins, 42 capabilities) with full metadata
+  (category, version, risk, cost, network/sandbox needs, timeout, licence, provenance, input/output schema),
+  28 extensible categories, catalogue mirrored to `capability_definitions`, admin suspension, normalised availability
+  and per-agent status (usable / requires_authorization / not_permitted / unavailable / suspended).
+- **Central execution broker** (`capabilities/broker.py`): one path for cycles, skills, owner runs and worker
+  jobs; permission, restricted-scope authorization, daily limits, timeouts, cancellation, output validation,
+  `capability_executions` + audit + events. Unknown capabilities become capability requests **and**
+  deduplicated acquisition projects.
+- **Autonomy policies**: built-in Observer, Researcher, Developer, Entrepreneur, Scientist; custom policies;
+  auto-activation of safe goal categories; restricted scopes can never be pre-authorized; per-use owner
+  approvals (single-use, bound to agent + capability + arguments) executed by the worker.
+- **Real web research**: `web.search` (GitHub, npm, PyPI, optional SearXNG), `web.fetch`, `web.extract`,
+  `web.compare_sources`, `web.research` (bounded deep-research pipeline by performance mode, cited report
+  artifact, research memories as agent claims). Network guard: SSRF / DNS-rebinding / redirect checks,
+  robots.txt, per-host rate limits, size/time limits, prompt-injection-safe data blocks.
+- **Isolated workspaces & Docker sandbox**: per-agent workspaces with quotas, traversal/symlink protection,
+  export; sandbox image `nemesis-sandbox:0.3`; `terminal.run`, `code.run_python`, `code.run_tests`,
+  `workspace.*`, `git.commit`, `deps.request_install` / `deps.install` (allowlist + authorization).
+- **Artifact storage** with checksums, provenance, quotas, access levels, zip export, safe downloads.
+- **Tool Forge & Connector Builder**: static AST checks, sandbox test harness with owner-written test cases and
+  output-schema validation, model-driven development with bounded repair, versions + rollback, registration as
+  `tool.<slug>` / `connector.<slug>` capabilities, live verification for connectors, zip export.
+- **Capability acquisition**: lifecycle (missing → researching → … → active / failed / rejected) with dedupe,
+  collaborators, attempt budgets, failed-approach memory; **Technology Hunter** (registry candidates + cited
+  model proposal stored as an artifact).
+- **Skill library**: versioned skills, validation, trust levels, assignment, OpenClaw `SKILL.md` import/export.
+- **Integrations** (all disabled by default, owner-configured): OpenHands, OpenClaw, ComfyUI (`media.generate_image`),
+  SearXNG, OmniRoute provider kind; integration status matrix.
+- **Model router**: per-task-kind routes (global or per agent) with fallback; provider cost classes
+  (local / free_tier / paid / unknown); reproducible benchmark suite `nb-1` (10 fixed cases, temperature 0).
+- **Cancellation**: cancellable model waits; jobs report `cancel_state` (`pending`, `stopped`,
+  `abandoned_upstream_model_call`).
+- API: 72 new endpoints (`api/engine.py`, `api/lab.py`); new permissions for capabilities, authorizations,
+  policies, artifacts, workspaces, forge, skills, acquisition, integrations.
+- Frontend: Genesis Laboratory machines **Tool Fabricator, Technology Scanner, API Connector, Research Reactor,
+  Neural Architect, Invention Engine, Universal Archive, Skill Injector**; agent profile tabs capabilities,
+  executions, workspace, research, skills, models.
+- Migration `0003_capability_engine` (17 new tables; `ai_providers.kind` accepts `omniroute`).
+- Docker Compose: worker service, artifact/workspace volume, backend healthcheck.
+- `scripts/demo_orion_phase03.py` (`make demo-orion-phase03`), `scripts/run_benchmark.py`, `make sandbox-image`.
+- ADR 0005, `docs/integrations.md`.
+
+### Changed
+- FastAPI startup uses a lifespan handler (plugins load, interrupted benchmarks marked).
+- Cognitive cycles execute capabilities through the broker; agents with no policy and no grants may not use
+  capabilities.
+- Version 0.3.0.
+
+### Fixed (found during Phase 03)
+- Migration: `ai_providers` kind constraint rejected `omniroute`.
+- Approving an authorization for a never-started agent failed with `agent_busy` (agent now moves CREATED → IDLE).
+- Skill validation did not see freshly loaded capability keys.
+- Capability job results were lost because the job row was reloaded before flushing (regression test added).
+- Tool Forge gave reasoning models only 1,600 output tokens: Qwen3 spent them all inside `<think>` and returned no
+  code → configurable `NEMESIS_FORGE_MAX_OUTPUT_TOKENS` (default 4096); empty outputs are noted on the version.
+- Benchmark/demo scripts now set `PYTHONPATH`; catalogue sync cache reset between tests.
+
 ## [0.2.0] — 2026-12-12 — Phase 02: Genesis Engine
 
 ### Added

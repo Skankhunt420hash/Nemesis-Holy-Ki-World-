@@ -325,8 +325,12 @@ def test_manual_capability_execution_and_permissions(client, owner, orion):
     ok = client.post(f"{A}/{aid}/capabilities/profile.read/execute", json={}, headers=owner).json()
     assert ok["ok"] is True and ok["output"]["name"] == "ORION C-63"
     assert "api_key" not in str(ok["output"]).lower()
-    missing = client.post(f"{A}/{aid}/capabilities/web.research/execute", json={}, headers=owner).json()
+    missing = client.post(f"{A}/{aid}/capabilities/image.generate/execute", json={}, headers=owner).json()
     assert missing["error_code"] == "unknown_capability"
+    # Phase 03: web.research exists but is disabled by default (no network egress unless the owner enables it).
+    disabled = client.post(f"{A}/{aid}/capabilities/web.research/execute", json={"arguments": {"objective": "x" * 10}},
+                           headers=owner).json()
+    assert disabled["ok"] is False and disabled["error_code"] == "unavailable"
     client.delete(f"{A}/{aid}/capabilities/memory.search", headers=owner)
     denied = client.post(f"{A}/{aid}/capabilities/memory.search/execute", json={"arguments": {"query": "x"}},
                          headers=owner).json()
